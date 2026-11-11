@@ -11,6 +11,10 @@ export interface Assignment {
   url: string;
 }
 
-export type AssignmentsResult =
-  | { ok: true; assignments: Assignment[]; fetchedAt: string }
+export interface DashboardItem extends Assignment {
+  done: boolean;
+}
+
+export type FetchResult<T> =
+  | { ok: true; items: T[]; fetchedAt: string }
   | { ok: false; error: string };

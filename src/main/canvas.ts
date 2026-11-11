@@ -1,6 +1,6 @@
 import { net } from 'electron';
 import ICAL from 'ical.js';
-import type { Assignment, AssignmentsResult } from '../shared/types';
+import type { Assignment, FetchResult } from '../shared/types';
 import { getCanvasFeedUrl, getCanvasUrl } from './settings';
 
 export interface FeedEvent {
@@ -75,16 +75,18 @@ export function toAssignments(
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));
 }
 
-export async function fetchUpcomingAssignments(days = 7): Promise<AssignmentsResult> {
+export async function fetchAssignments(pastDays = 7, futureDays = 7): Promise<FetchResult<Assignment>> {
   const feedUrl = getCanvasFeedUrl();
   if (!feedUrl) {
     return { ok: false, error: 'Canvas is not connected yet.' };
   }
 
-  const from = new Date();
-  from.setHours(0, 0, 0, 0);
-  const to = new Date(from);
-  to.setDate(to.getDate() + days);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const from = new Date(today);
+  from.setDate(from.getDate() - pastDays);
+  const to = new Date(today);
+  to.setDate(to.getDate() + futureDays);
 
   let text: string;
   try {
@@ -100,7 +102,7 @@ export async function fetchUpcomingAssignments(days = 7): Promise<AssignmentsRes
   try {
     return {
       ok: true,
-      assignments: toAssignments(parseFeed(text), getCanvasUrl(), from, to),
+      items: toAssignments(parseFeed(text), getCanvasUrl(), from, to),
       fetchedAt: new Date().toISOString(),
     };
   } catch {

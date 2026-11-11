@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AssignmentsResult, PublicSettings } from './shared/types';
+import type { DashboardItem, FetchResult, PublicSettings } from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -8,7 +8,8 @@ const api = {
   saveCanvasFeed: (feedUrl: string): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save-canvas-feed', feedUrl),
   clearCanvasFeed: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:clear-canvas'),
-  getAssignments: (): Promise<AssignmentsResult> => ipcRenderer.invoke('canvas:get-assignments'),
+  getItems: (): Promise<FetchResult<DashboardItem>> => ipcRenderer.invoke('items:get'),
+  setDone: (id: string, done: boolean): Promise<void> => ipcRenderer.invoke('items:set-done', id, done),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {
     const listener = () => callback();

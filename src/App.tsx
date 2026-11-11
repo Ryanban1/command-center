@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { Assignment, AssignmentsResult, PublicSettings } from './shared/types';
+import type { DashboardItem, FetchResult, PublicSettings } from './shared/types';
 
 export default function App() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
@@ -60,12 +60,12 @@ function ConnectCanvas({ onSaved }: { onSaved: (s: PublicSettings) => void }) {
 }
 
 function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
-  const [result, setResult] = useState<AssignmentsResult | null>(null);
+  const [result, setResult] = useState<FetchResult<DashboardItem> | null>(null);
   const [loading, setLoading] = useState(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
-    setResult(await window.api.getAssignments());
+    setResult(await window.api.getItems());
     setLoading(false);
   }, []);
 
@@ -73,6 +73,20 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
     refresh();
     return window.api.onPopoverShown(refresh);
   }, [refresh]);
+
+  async function toggleDone(item: DashboardItem) {
+    const done = !item.done;
+    setResult((prev) =>
+      prev?.ok
+        ? { ...prev, items: prev.items.map((i) => (i.id === item.id ? { ...i, done } : i)) }
+        : prev,
+    );
+    try {
+      await window.api.setDone(item.id, done);
+    } catch {
+      refresh();
+    }
+  }
 
   return (
     <main className="dashboard">
@@ -85,7 +99,7 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
 
       {!result && <p className="muted">Loading…</p>}
       {result && !result.ok && <p className="error">{result.error}</p>}
-      {result?.ok && <AssignmentList assignments={result.assignments} />}
+      {result?.ok && <ItemSections items={result.items} onToggle={toggleDone} />}
 
       <footer>
         {result?.ok ? <span className="muted">Updated {formatTime(result.fetchedAt)}</span> : <span />}
@@ -97,47 +111,106 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
   );
 }
 
-function AssignmentList({ assignments }: { assignments: Assignment[] }) {
-  if (assignments.length === 0) {
-    return <p className="muted list">Nothing due in the next 7 days</p>;
+interface Sections {
+  overdue: DashboardItem[];
+  today: DashboardItem[];
+  tomorrow: DashboardItem[];
+  later: DashboardItem[];
+}
+
+function groupItems(items: DashboardItem[], now: Date): Sections {
+  const startOfToday = new Date(now);
+  startOfToday.setHours(0, 0, 0, 0);
+  const startOfTomorrow = new Date(startOfToday);
+  startOfTomorrow.setDate(startOfTomorrow.getDate() + 1);
+  const startOfDayAfter = new Date(startOfToday);
+  startOfDayAfter.setDate(startOfDayAfter.getDate() + 2);
+
+  const sections: Sections = { overdue: [], today: [], tomorrow: [], later: [] };
+  for (const item of items) {
+    const due = new Date(item.dueAt);
+    if (due < startOfToday) {
+      if (!item.done) sections.overdue.push(item);
+    } else if (due < startOfTomorrow) {
+      sections.today.push(item);
+    } else if (due < startOfDayAfter) {
+      sections.tomorrow.push(item);
+    } else {
+      sections.later.push(item);
+    }
   }
-  const groups = new Map<string, Assignment[]>();
-  for (const a of assignments) {
-    const label = dayLabel(a.dueAt);
-    groups.set(label, [...(groups.get(label) ?? []), a]);
+
+  for (const list of Object.values(sections)) {
+    list.sort((a: DashboardItem, b: DashboardItem) => Number(a.done) - Number(b.done));
   }
+  return sections;
+}
+
+function ItemSections(props: { items: DashboardItem[]; onToggle: (item: DashboardItem) => void }) {
+  const s = groupItems(props.items, new Date());
 
   return (
     <div className="list">
-      {[...groups].map(([label, items]) => (
-        <section key={label}>
-          <h2>{label}</h2>
-          {items.map((a) => (
-            <button key={a.id} className="item" onClick={() => window.api.openCanvasLink(a.url)}>
-              <span className="title">{a.title}</span>
-              <span className="meta">
-                {a.course && `${a.course} · `}
-                {formatTime(a.dueAt)}
-              </span>
-            </button>
-          ))}
-        </section>
-      ))}
+      {s.overdue.length > 0 && (
+        <Section title="Overdue" className="overdue" items={s.overdue} showDate onToggle={props.onToggle} />
+      )}
+      <Section title="Today" items={s.today} empty="Nothing due today" onToggle={props.onToggle} />
+      <Section title="Tomorrow" items={s.tomorrow} empty="Nothing due tomorrow" onToggle={props.onToggle} />
+      <Section
+        title="Later this week"
+        items={s.later}
+        empty="Nothing else this week"
+        showDate
+        onToggle={props.onToggle}
+      />
     </div>
   );
 }
 
-function dayLabel(iso: string): string {
-  const due = new Date(iso);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  const dueDay = new Date(due);
-  dueDay.setHours(0, 0, 0, 0);
+function Section(props: {
+  title: string;
+  items: DashboardItem[];
+  onToggle: (item: DashboardItem) => void;
+  empty?: string;
+  showDate?: boolean;
+  className?: string;
+}) {
+  return (
+    <section className={props.className}>
+      <h2>{props.title}</h2>
+      {props.items.length === 0 && <p className="empty">{props.empty}</p>}
+      {props.items.map((item) => (
+        <ItemRow key={item.id} item={item} showDate={props.showDate} onToggle={props.onToggle} />
+      ))}
+    </section>
+  );
+}
 
-  const diffDays = Math.round((dueDay.getTime() - today.getTime()) / 86_400_000);
-  if (diffDays === 0) return 'Today';
-  if (diffDays === 1) return 'Tomorrow';
-  return due.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+function ItemRow(props: { item: DashboardItem; showDate?: boolean; onToggle: (item: DashboardItem) => void }) {
+  const { item } = props;
+  return (
+    <div className={`item ${item.done ? 'done' : ''}`}>
+      <button
+        className="check"
+        onClick={() => props.onToggle(item)}
+        aria-label={item.done ? 'Mark as not done' : 'Mark as done'}
+      >
+        {item.done ? '✓' : ''}
+      </button>
+      <button className="text" onClick={() => window.api.openCanvasLink(item.url)}>
+        <span className="title">{item.title}</span>
+        <span className="meta">
+          {item.course && `${item.course} · `}
+          {props.showDate && `${formatDay(item.dueAt)} · `}
+          {formatTime(item.dueAt)}
+        </span>
+      </button>
+    </div>
+  );
+}
+
+function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 function formatTime(iso: string): string {

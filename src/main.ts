@@ -1,8 +1,10 @@
 import { app, ipcMain, shell } from 'electron';
 import started from 'electron-squirrel-startup';
-import { fetchUpcomingAssignments } from './main/canvas';
+import { fetchAssignments } from './main/canvas';
 import { createTrayAndPopover } from './main/popover';
 import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from './main/settings';
+import { getCompletedIds, setDone } from './main/store';
+import type { DashboardItem, FetchResult } from './shared/types';
 
 if (started) {
   app.quit();
@@ -26,7 +28,23 @@ function registerIpcHandlers() {
     return getPublicSettings();
   });
 
-  ipcMain.handle('canvas:get-assignments', () => fetchUpcomingAssignments(7));
+  ipcMain.handle('items:get', async (): Promise<FetchResult<DashboardItem>> => {
+    const result = await fetchAssignments(7, 7);
+    if (!result.ok) return result;
+
+    const completed = getCompletedIds();
+    return {
+      ...result,
+      items: result.items.map((a) => ({ ...a, done: completed.has(a.id) })),
+    };
+  });
+
+  ipcMain.handle('items:set-done', (_event, id: string, done: boolean) => {
+    if (typeof id !== 'string' || typeof done !== 'boolean') {
+      throw new Error('Invalid arguments to items:set-done.');
+    }
+    setDone(id, done);
+  });
 
   ipcMain.handle('links:open-canvas', (_event, url: string) => {
     const canvasUrl = getCanvasUrl();
