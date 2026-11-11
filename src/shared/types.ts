@@ -11,8 +11,26 @@ export interface Assignment {
   url: string;
 }
 
-export interface DashboardItem extends Assignment {
+export interface ManualItemInput {
+  title: string;
+  course: string;
+  dueAt: string;
+}
+
+export interface DashboardItem {
+  id: string;
+  title: string;
+  course: string;
+  dueAt: string;
+  url: string | null;
+  source: 'canvas' | 'manual';
   done: boolean;
+}
+
+export interface DashboardData {
+  items: DashboardItem[];
+  canvasError: string | null;
+  fetchedAt: string;
 }
 
 export type FetchResult<T> =

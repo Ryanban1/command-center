@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { DashboardItem, FetchResult, PublicSettings } from './shared/types';
+import type { DashboardData, ManualItemInput, PublicSettings } from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -8,8 +8,12 @@ const api = {
   saveCanvasFeed: (feedUrl: string): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save-canvas-feed', feedUrl),
   clearCanvasFeed: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:clear-canvas'),
-  getItems: (): Promise<FetchResult<DashboardItem>> => ipcRenderer.invoke('items:get'),
+  getItems: (): Promise<DashboardData> => ipcRenderer.invoke('items:get'),
   setDone: (id: string, done: boolean): Promise<void> => ipcRenderer.invoke('items:set-done', id, done),
+  addManualItem: (input: ManualItemInput): Promise<void> => ipcRenderer.invoke('items:add-manual', input),
+  updateManualItem: (id: string, input: ManualItemInput): Promise<void> =>
+    ipcRenderer.invoke('items:update-manual', id, input),
+  deleteManualItem: (id: string): Promise<void> => ipcRenderer.invoke('items:delete-manual', id),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {
     const listener = () => callback();
