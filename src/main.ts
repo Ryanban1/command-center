@@ -1,8 +1,8 @@
-import { app, ipcMain } from 'electron';
+import { app, ipcMain, shell } from 'electron';
 import started from 'electron-squirrel-startup';
 import { fetchUpcomingAssignments } from './main/canvas';
 import { createTrayAndPopover } from './main/popover';
-import { clearCanvasFeed, getPublicSettings, saveCanvasFeed } from './main/settings';
+import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from './main/settings';
 
 if (started) {
   app.quit();
@@ -27,6 +27,13 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle('canvas:get-assignments', () => fetchUpcomingAssignments(7));
+
+  ipcMain.handle('links:open-canvas', (_event, url: string) => {
+    const canvasUrl = getCanvasUrl();
+    if (typeof url === 'string' && canvasUrl && url.startsWith(`${canvasUrl}/`)) {
+      return shell.openExternal(url);
+    }
+  });
 }
 
 app.whenReady().then(() => {

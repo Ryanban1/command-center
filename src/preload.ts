@@ -8,8 +8,13 @@ const api = {
   saveCanvasFeed: (feedUrl: string): Promise<PublicSettings> =>
     ipcRenderer.invoke('settings:save-canvas-feed', feedUrl),
   clearCanvasFeed: (): Promise<PublicSettings> => ipcRenderer.invoke('settings:clear-canvas'),
-
   getAssignments: (): Promise<AssignmentsResult> => ipcRenderer.invoke('canvas:get-assignments'),
+  openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
+  onPopoverShown: (callback: () => void): (() => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('popover:shown', listener);
+    return () => ipcRenderer.removeListener('popover:shown', listener);
+  },
 };
 
 contextBridge.exposeInMainWorld('api', api);

@@ -33,6 +33,21 @@ export function splitSummary(summary: string): { title: string; course: string }
   return { title: match[1].trim(), course: match[2].trim() };
 }
 
+export function assignmentLink(event: FeedEvent, baseUrl: string): string {
+  if (!event.url) return baseUrl;
+  try {
+    const url = new URL(event.url);
+    const courseId = url.searchParams.get('include_contexts')?.match(/^course_(\d+)$/)?.[1];
+    const assignmentId = url.hash.match(/^#assignment_(\d+)$/)?.[1] ?? event.uid.match(/^event-assignment-(\d+)$/)?.[1];
+    if (courseId && assignmentId) {
+      return `${url.origin}/courses/${courseId}/assignments/${assignmentId}`;
+    }
+  } catch {
+    // Not a valid URL: fall through to the original link
+  }
+  return event.url;
+}
+
 export function toAssignments(
   events: FeedEvent[],
   baseUrl: string,
@@ -54,7 +69,7 @@ export function toAssignments(
         title,
         course,
         dueAt: due.toISOString(),
-        url: event.url ?? baseUrl,
+        url: assignmentLink(event, baseUrl),
       };
     })
     .sort((a, b) => a.dueAt.localeCompare(b.dueAt));

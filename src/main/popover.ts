@@ -60,6 +60,7 @@ function togglePopover() {
         positionUnderTray(popover, tray);
         popover.show();
         popover.focus();
+        popover.webContents.send('popover:shown');
     }
 }
 
