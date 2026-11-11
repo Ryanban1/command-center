@@ -1,9 +1,9 @@
 import { app, ipcMain } from 'electron';
 import started from 'electron-squirrel-startup';
+import { fetchUpcomingAssignments } from './main/canvas';
 import { createTrayAndPopover } from './main/popover';
-import { clearCanvasSettings, getPublicSettings, saveCanvasSettings } from './main/settings';
+import { clearCanvasFeed, getPublicSettings, saveCanvasFeed } from './main/settings';
 
-// Handle creating/removing shortcuts on Windows when installing/uninstalling.
 if (started) {
   app.quit();
 }
@@ -13,18 +13,20 @@ function registerIpcHandlers() {
 
   ipcMain.handle('settings:get', () => getPublicSettings());
 
-  ipcMain.handle('settings:save-canvas', (_event, canvasUrl: string, token: string) => {
-    if (typeof canvasUrl !== 'string' || typeof token !== 'string' || !canvasUrl || !token) {
-      throw new Error('Canvas URL and token are both required.');
+  ipcMain.handle('settings:save-canvas-feed', (_event, feedUrl: string) => {
+    if (typeof feedUrl !== 'string' || !feedUrl) {
+      throw new Error('A calendar feed link is required.');
     }
-    saveCanvasSettings(canvasUrl, token);
+    saveCanvasFeed(feedUrl);
     return getPublicSettings();
   });
 
   ipcMain.handle('settings:clear-canvas', () => {
-    clearCanvasSettings();
+    clearCanvasFeed();
     return getPublicSettings();
   });
+
+  ipcMain.handle('canvas:get-assignments', () => fetchUpcomingAssignments(7));
 }
 
 app.whenReady().then(() => {
