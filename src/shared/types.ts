@@ -72,7 +72,12 @@ export interface StatusChange {
   changedAt: string;
 }
 
-/** One application plus its full status timeline. */
 export interface ApplicationDetail extends Application {
   history: StatusChange[];
+}
+
+export interface StatusChange {
+  id: number;
+  status: ApplicationStatus;
+  changedAt: string;
 }

@@ -76,7 +76,7 @@ export function getApplication(id: string): ApplicationDetail | null {
 
   const history = getDb()
     .prepare(
-      'SELECT status, changed_at AS changedAt FROM status_history WHERE application_id = ? ORDER BY changed_at, id',
+      'SELECT id, status, changed_at AS changedAt FROM status_history WHERE application_id = ? ORDER BY changed_at, id',
     )
     .all(id) as unknown as StatusChange[];
 
@@ -87,6 +87,23 @@ function recordStatus(applicationId: string, status: ApplicationStatus, changedA
   getDb()
     .prepare('INSERT INTO status_history (application_id, status, changed_at) VALUES (?, ?, ?)')
     .run(applicationId, status, changedAt);
+}
+
+function moveTimeline(applicationId: string, from: ApplicationStatus, to: ApplicationStatus, at: string): void {
+  if (from === to) return;
+
+  const history = getDb()
+    .prepare('SELECT id, status FROM status_history WHERE application_id = ? ORDER BY changed_at, id')
+    .all(applicationId) as { id: number; status: ApplicationStatus }[];
+
+  const earlier = history.findIndex((h) => h.status === to);
+  if (earlier === -1) {
+    recordStatus(applicationId, to, at);
+    return;
+  }
+
+  const remove = getDb().prepare('DELETE FROM status_history WHERE id = ?');
+  for (const later of history.slice(earlier + 1)) remove.run(later.id);
 }
 
 export function createApplication(input: unknown): Application {
@@ -152,7 +169,11 @@ export function updateApplication(id: string, input: unknown): void {
         id,
       );
 
-    if (clean.status !== current.status) recordStatus(id, clean.status, now);
+    moveTimeline(id, current.status, clean.status, now);
+
+    getDb()
+      .prepare("UPDATE status_history SET changed_at = ? WHERE application_id = ? AND status = 'applied'")
+      .run(clean.appliedAt, id);
   });
 }
 
@@ -168,8 +189,18 @@ export function setApplicationStatus(id: string, status: unknown): void {
     if (current.status === status) return;
 
     getDb().prepare('UPDATE applications SET status = ?, updated_at = ? WHERE id = ?').run(status, now, id);
-    recordStatus(id, status, now);
+    moveTimeline(id, current.status, status, now);
   });
+}
+
+export function setStatusDate(historyId: unknown, date: unknown): void {
+  if (typeof historyId !== 'number' || !Number.isInteger(historyId)) throw new Error('Invalid timeline entry.');
+  if (!isValidDate(date)) throw new Error('Pick a valid date.');
+
+  const result = getDb()
+    .prepare("UPDATE status_history SET changed_at = ? WHERE id = ? AND status != 'applied'")
+    .run(new Date(date).toISOString(), historyId);
+  if (result.changes === 0) throw new Error('That timeline entry can’t be changed here.');
 }
 
 export function deleteApplication(id: string): void {

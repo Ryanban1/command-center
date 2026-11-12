@@ -14,6 +14,7 @@ import {
   listApplications,
   setApplicationStatus,
   updateApplication,
+  setStatusDate,
 } from './main/applications';
 import { openTracker } from './main/tracker';
 
@@ -97,6 +98,10 @@ function registerIpcHandlers() {
   ipcMain.handle('apps:set-status', (_event, id: string, status: unknown) => {
     if (typeof id !== 'string') throw new Error('Invalid application ID.');
     setApplicationStatus(id, status);
+  });
+
+  ipcMain.handle('apps:set-status-date', (_event, historyId: unknown, date: unknown) => {
+    setStatusDate(historyId, date);
   });
 
   ipcMain.handle('apps:delete', (_event, id: string) => {

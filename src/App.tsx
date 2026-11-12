@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { DashboardData, DashboardItem, PublicSettings } from './shared/types';
+import { friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 export default function App() {
   const [settings, setSettings] = useState<PublicSettings | null>(null);
@@ -360,24 +361,10 @@ function ItemForm(props: { item?: DashboardItem; courses: string[]; onClose: () 
   );
 }
 
-function friendlyError(err: unknown): string {
-  return (err as Error).message.split('Error: ').pop() ?? 'Something went wrong.';
-}
-
 function endOfToday(): Date {
   const d = new Date();
   d.setHours(23, 59, 0, 0);
   return d;
-}
-
-const pad = (n: number) => String(n).padStart(2, '0');
-
-function toDateInput(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
-
-function toTimeInput(d: Date): string {
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 function formatDay(iso: string): string {

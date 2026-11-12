@@ -1,7 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { APPLICATION_STATUSES, STATUS_LABELS, type Application, type ApplicationStatus } from './shared/types';
+import {
+  APPLICATION_STATUSES,
+  STATUS_LABELS,
+  type Application,
+  type ApplicationDetail,
+  type ApplicationInput,
+  type ApplicationStatus,
+  type StatusChange,
+} from './shared/types';
+import { friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
+
+type Panel = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; id: string };
 
 const ACTIVE_STATUSES: ApplicationStatus[] = ['applied', 'oa', 'interview', 'offer'];
 
@@ -9,6 +20,7 @@ export default function Tracker() {
   const [apps, setApps] = useState<Application[] | null>(null);
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState<Filter>('active');
+  const [panel, setPanel] = useState<Panel>({ mode: 'closed' });
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -21,16 +33,26 @@ export default function Tracker() {
     return () => window.removeEventListener('focus', load);
   }, [load]);
 
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPanel({ mode: 'closed' });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   async function changeStatus(app: Application, status: ApplicationStatus) {
     setError('');
     setApps((prev) => prev?.map((a) => (a.id === app.id ? { ...a, status } : a)) ?? null);
     try {
       await window.api.setApplicationStatus(app.id, status);
     } catch (err) {
-      setError((err as Error).message.split('Error: ').pop() ?? 'Something went wrong.');
-      load();
+      setError(friendlyError(err));
     }
+    load();
   }
+
+  const closePanel = () => setPanel({ mode: 'closed' });
 
   if (!apps) return null;
 
@@ -47,35 +69,74 @@ export default function Tracker() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
+        <button className="add-button" onClick={() => setPanel({ mode: 'add' })}>
+          + Add application
+        </button>
       </header>
 
       <FilterBar apps={apps} filter={filter} onChange={setFilter} />
 
       {error && <p className="error">{error}</p>}
 
-      <div className="table-wrap">
-        {visible.length === 0 ? (
-          <p className="empty-state">
-            {apps.length === 0 ? 'No applications yet.' : 'Nothing matches this search or filter.'}
-          </p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Applied</th>
-                <th>Deadline</th>
-                <th aria-label="Link" />
-              </tr>
-            </thead>
-            <tbody>
-              {visible.map((app) => (
-                <ApplicationRow key={app.id} app={app} onStatusChange={changeStatus} />
-              ))}
-            </tbody>
-          </table>
+      <div className="tracker-body">
+        <div className="table-wrap">
+          {visible.length === 0 ? (
+            <p className="empty-state">
+              {apps.length === 0 ? 'No applications yet. Click “+ Add application” to start.' : 'Nothing matches this search or filter.'}
+            </p>
+          ) : (
+            <table>
+              <thead>
+                <tr>
+                  <th>Company</th>
+                  <th>Role</th>
+                  <th>Status</th>
+                  <th>Applied</th>
+                  <th>Deadline</th>
+                  <th aria-label="Link" />
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((app) => (
+                  <ApplicationRow
+                    key={app.id}
+                    app={app}
+                    selected={panel.mode === 'edit' && panel.id === app.id}
+                    onOpen={() => setPanel({ mode: 'edit', id: app.id })}
+                    onStatusChange={changeStatus}
+                  />
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {panel.mode !== 'closed' && (
+          <aside className="panel">
+            {panel.mode === 'add' ? (
+              <ApplicationForm
+                key="new"
+                apps={apps}
+                onSaved={(saved) => {
+                  load();
+                  setPanel({ mode: 'edit', id: saved.id });
+                }}
+                onCancel={closePanel}
+              />
+            ) : (
+              <DetailPanel
+                key={panel.id}
+                id={panel.id}
+                apps={apps}
+                onChanged={load}
+                onDeleted={() => {
+                  closePanel();
+                  load();
+                }}
+                onClose={closePanel}
+              />
+            )}
+          </aside>
         )}
       </div>
     </main>
@@ -115,11 +176,13 @@ function FilterBar(props: { apps: Application[]; filter: Filter; onChange: (f: F
 
 function ApplicationRow(props: {
   app: Application;
+  selected: boolean;
+  onOpen: () => void;
   onStatusChange: (app: Application, status: ApplicationStatus) => void;
 }) {
   const { app } = props;
   return (
-    <tr>
+    <tr className={props.selected ? 'selected' : ''} onClick={props.onOpen}>
       <td className="company">{app.company}</td>
       <td>
         {app.role}
@@ -129,6 +192,7 @@ function ApplicationRow(props: {
         <select
           className={`status status-${app.status}`}
           value={app.status}
+          onClick={(e) => e.stopPropagation()}
           onChange={(e) => props.onStatusChange(app, e.target.value as ApplicationStatus)}
         >
           {APPLICATION_STATUSES.map((s) => (
@@ -144,12 +208,292 @@ function ApplicationRow(props: {
       </td>
       <td>
         {app.link && (
-          <button className="link-button" title="Open job posting" onClick={() => window.api.openJobLink(app.link)}>
+          <button
+            className="link-button"
+            title="Open job posting"
+            onClick={(e) => {
+              e.stopPropagation();
+              window.api.openJobLink(app.link);
+            }}
+          >
             ↗
           </button>
         )}
       </td>
     </tr>
+  );
+}
+
+function DetailPanel(props: {
+  id: string;
+  apps: Application[];
+  onChanged: () => void;
+  onDeleted: () => void;
+  onClose: () => void;
+}) {
+  const [detail, setDetail] = useState<ApplicationDetail | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [timelineError, setTimelineError] = useState('');
+  const summary = props.apps.find((a) => a.id === props.id);
+
+  const reload = useCallback(async () => {
+    setDetail(await window.api.getApplication(props.id));
+  }, [props.id]);
+
+  useEffect(() => {
+    reload();
+  }, [reload, summary?.updatedAt]);
+
+  async function changeDate(historyId: number, date: string) {
+    setTimelineError('');
+    try {
+      await window.api.setStatusDate(historyId, new Date(`${date}T12:00`).toISOString());
+      reload();
+    } catch (err) {
+      setTimelineError(friendlyError(err));
+    }
+  }
+
+  async function remove() {
+    if (!confirmingDelete) {
+      setConfirmingDelete(true);
+      return;
+    }
+    await window.api.deleteApplication(props.id);
+    props.onDeleted();
+  }
+
+  if (!summary) return null;
+  if (!detail) return <p className="muted">Loading…</p>;
+
+  return (
+    <>
+      <ApplicationForm
+        key={detail.updatedAt}
+        existing={detail}
+        apps={props.apps}
+        onSaved={props.onChanged}
+        onCancel={props.onClose}
+      />
+      <Timeline history={detail.history} onDateChange={changeDate} />
+      {timelineError && <p className="error">{timelineError}</p>}
+      <button className="danger delete-button" onClick={remove}>
+        {confirmingDelete ? 'Really delete this application?' : 'Delete application'}
+      </button>
+    </>
+  );
+}
+
+function Timeline(props: { history: StatusChange[]; onDateChange: (historyId: number, date: string) => void }) {
+  return (
+    <section className="timeline">
+      <h2>Timeline</h2>
+      <ol>
+        {props.history.map((change) => (
+          <li key={change.id}>
+            <span className={`dot status-${change.status}`} />
+            <span>{STATUS_LABELS[change.status]}</span>
+            {change.status === 'applied' ? (
+              <span className="muted" title="Change this with “Applied on” above">
+                {formatDate(change.changedAt)}
+              </span>
+            ) : (
+              <input
+                type="date"
+                className="timeline-date"
+                value={toDateInput(new Date(change.changedAt))}
+                onChange={(e) => e.target.value && props.onDateChange(change.id, e.target.value)}
+                title="When this happened"
+              />
+            )}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function ApplicationForm(props: {
+  existing?: Application;
+  apps: Application[];
+  onSaved: (app: Application) => void;
+  onCancel: () => void;
+}) {
+  const e = props.existing;
+  const deadline = e?.deadlineAt ? new Date(e.deadlineAt) : null;
+
+  const [company, setCompany] = useState(e?.company ?? '');
+  const [role, setRole] = useState(e?.role ?? '');
+  const [status, setStatus] = useState<ApplicationStatus>(e?.status ?? 'applied');
+  const [link, setLink] = useState(e?.link ?? '');
+  const [location, setLocation] = useState(e?.location ?? '');
+  const [notes, setNotes] = useState(e?.notes ?? '');
+  const [appliedDate, setAppliedDate] = useState(toDateInput(e ? new Date(e.appliedAt) : new Date()));
+  const [deadlineDate, setDeadlineDate] = useState(deadline ? toDateInput(deadline) : '');
+  const [deadlineTime, setDeadlineTime] = useState(deadline ? toTimeInput(deadline) : '23:59');
+  const [error, setError] = useState('');
+  const [allowDuplicate, setAllowDuplicate] = useState(false);
+
+  const duplicate = findDuplicate(props.apps, company, role, e?.id);
+
+  async function save(event: React.FormEvent) {
+    event.preventDefault();
+    setError('');
+
+    if (duplicate && !allowDuplicate) {
+      setAllowDuplicate(true);
+      return;
+    }
+
+    const input: ApplicationInput = {
+      company,
+      role,
+      status,
+      link,
+      location,
+      notes,
+      appliedAt: new Date(`${appliedDate}T12:00`).toISOString(),
+      deadlineAt: deadlineDate ? new Date(`${deadlineDate}T${deadlineTime || '23:59'}`).toISOString() : null,
+    };
+
+    try {
+      if (e) {
+        await window.api.updateApplication(e.id, input);
+        props.onSaved({ ...e, ...input });
+      } else {
+        props.onSaved(await window.api.createApplication(input));
+      }
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+  }
+
+  return (
+    <div className="form">
+      <h1>{e ? `${e.company}` : 'Add an application'}</h1>
+      <form onSubmit={save}>
+        <div className="row">
+          <label>
+            Company
+            <input
+              value={company}
+              onChange={(ev) => {
+                setCompany(ev.target.value);
+                setAllowDuplicate(false); 
+              }}
+              placeholder="NVIDIA"
+              autoFocus={!e}
+            />
+          </label>
+          <label>
+            Role
+            <input
+              value={role}
+              onChange={(ev) => {
+                setRole(ev.target.value);
+                setAllowDuplicate(false);
+              }}
+              placeholder="Hardware Engineering Intern"
+            />
+          </label>
+        </div>
+
+        <div className="row">
+          <label>
+            Status
+            <select value={status} onChange={(ev) => setStatus(ev.target.value as ApplicationStatus)}>
+              {APPLICATION_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Applied on
+            <input type="date" value={appliedDate} onChange={(ev) => setAppliedDate(ev.target.value)} />
+          </label>
+        </div>
+
+        <label>
+          <span>
+            Job posting link <span className="muted">(optional)</span>
+          </span>
+          <input value={link} onChange={(ev) => setLink(ev.target.value)} placeholder="https://…" />
+        </label>
+
+        <label>
+          <span>
+            Location <span className="muted">(optional)</span>
+          </span>
+          <input value={location} onChange={(ev) => setLocation(ev.target.value)} placeholder="Santa Clara, CA" />
+        </label>
+
+        <div className="row">
+          <label>
+            <span>
+              Deadline <span className="muted">(optional)</span>
+            </span>
+            <input type="date" value={deadlineDate} onChange={(ev) => setDeadlineDate(ev.target.value)} />
+          </label>
+          <label>
+            Time
+            <input
+              type="time"
+              value={deadlineTime}
+              disabled={!deadlineDate}
+              onChange={(ev) => setDeadlineTime(ev.target.value)}
+            />
+          </label>
+        </div>
+
+        <label>
+          <span>
+            Notes <span className="muted">(optional)</span>
+          </span>
+          <textarea
+            rows={4}
+            value={notes}
+            onChange={(ev) => setNotes(ev.target.value)}
+            placeholder="Referral, recruiter name, OA platform…"
+          />
+        </label>
+
+        {duplicate && allowDuplicate && (
+          <p className="warning">
+            You already have <b>{duplicate.company}</b> – {duplicate.role} ({STATUS_LABELS[duplicate.status]}, applied{' '}
+            {formatDate(duplicate.appliedAt)}). Save anyway?
+          </p>
+        )}
+        {error && <p className="error">{error}</p>}
+
+        <div className="buttons">
+          <span className="spacer" />
+          <button type="button" onClick={props.onCancel}>
+            {e ? 'Close' : 'Cancel'}
+          </button>
+          <button type="submit" className="primary" disabled={!company.trim() || !role.trim() || !appliedDate}>
+            {duplicate && allowDuplicate ? 'Save anyway' : e ? 'Save' : 'Add'}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function normalize(text: string): string {
+  return text.trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function findDuplicate(
+  apps: Application[],
+  company: string,
+  role: string,
+  excludeId?: string,
+): Application | undefined {
+  if (!company.trim() || !role.trim()) return undefined;
+  return apps.find(
+    (a) => a.id !== excludeId && normalize(a.company) === normalize(company) && normalize(a.role) === normalize(role),
   );
 }
 
@@ -161,4 +505,3 @@ function isSoon(iso: string | null): boolean {
   if (!iso) return false;
   return new Date(iso).getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
 }
-

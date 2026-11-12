@@ -52,6 +52,26 @@ const MIGRATIONS: string[] = [
   CREATE INDEX idx_status_history_application ON status_history (application_id, changed_at);
   CREATE INDEX idx_applications_status ON applications (status);
   `,
+  `
+  -- 1. Drop everything after the FIRST time each application reached its current status
+  --    (e.g. Applied -> OA -> back to Applied: the OA entry was a mistake)
+  DELETE FROM status_history
+  WHERE id > (
+    SELECT MIN(h.id)
+    FROM status_history h
+    JOIN applications a ON a.id = h.application_id
+    WHERE h.application_id = status_history.application_id AND h.status = a.status
+  );
+
+  -- 2. Keep only the first entry for each status
+  DELETE FROM status_history
+  WHERE id NOT IN (SELECT MIN(id) FROM status_history GROUP BY application_id, status);
+
+  -- 3. The Applied entry always matches the application's applied date
+  UPDATE status_history
+  SET changed_at = (SELECT applied_at FROM applications a WHERE a.id = status_history.application_id)
+  WHERE status = 'applied';
+  `,
 ];
 
 let db: DatabaseSync | null = null;

@@ -31,6 +31,8 @@ const api = {
     ipcRenderer.invoke('apps:update', id, input),
   setApplicationStatus: (id: string, status: ApplicationStatus): Promise<void> =>
     ipcRenderer.invoke('apps:set-status', id, status),
+  setStatusDate: (historyId: number, date: string): Promise<void> =>
+    ipcRenderer.invoke('apps:set-status-date', historyId, date),
   deleteApplication: (id: string): Promise<void> => ipcRenderer.invoke('apps:delete', id),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {
