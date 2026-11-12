@@ -6,6 +6,7 @@ import { checkNow, countNeedsAttention, startBackgroundChecks } from './main/rem
 import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from './main/settings';
 import { addManualItem, deleteManualItem, setDone, updateManualItem, clearNotified } from './main/store';
 import type { DashboardData } from './shared/types';
+import { closeDb } from './main/db';
 
 if (started) {
   app.quit();
@@ -90,6 +91,7 @@ app.whenReady().then(() => {
   startBackgroundChecks(reminderOptions);
 });
 
+app.on('will-quit', closeDb);
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

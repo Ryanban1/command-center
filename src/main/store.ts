@@ -1,50 +1,24 @@
-import { app } from 'electron';
 import { randomUUID } from 'node:crypto';
-import fs from 'node:fs';
-import path from 'node:path';
 import type { ManualItemInput } from '../shared/types';
+import { getDb, transaction } from './db';
 
 export interface ManualItem extends ManualItemInput {
   id: string;
 }
 
-interface UserData {
-  completedIds: string[];
-  manualItems: ManualItem[];
-  notified: { key: string; dueAt: string }[];
-}
-
-const dataPath = () => path.join(app.getPath('userData'), 'user-data.json');
-
-function load(): UserData {
-  try {
-    const data = JSON.parse(fs.readFileSync(dataPath(), 'utf8'));
-    return {
-      completedIds: Array.isArray(data.completedIds) ? data.completedIds : [],
-      manualItems: Array.isArray(data.manualItems) ? data.manualItems : [],
-      notified: Array.isArray(data.notified) ? data.notified : [],
-    };
-  } catch {
-    return { completedIds: [], manualItems: [], notified: [] };
-  }
-}
-
-function save(data: UserData): void {
-  fs.mkdirSync(app.getPath('userData'), { recursive: true });
-  const tmp = `${dataPath()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(data, null, 2));
-  fs.renameSync(tmp, dataPath());
-}
-
 export function getCompletedIds(): Set<string> {
-  return new Set(load().completedIds);
+  const rows = getDb().prepare('SELECT id FROM completed').all() as { id: string }[];
+  return new Set(rows.map((r) => r.id));
 }
 
 export function setDone(id: string, done: boolean): void {
-  const completed = getCompletedIds();
-  if (done) completed.add(id);
-  else completed.delete(id);
-  save({ ...load(), completedIds: [...completed] });
+  if (done) {
+    getDb()
+      .prepare('INSERT OR IGNORE INTO completed (id, completed_at) VALUES (?, ?)')
+      .run(id, new Date().toISOString());
+  } else {
+    getDb().prepare('DELETE FROM completed WHERE id = ?').run(id);
+  }
 }
 
 function validate(input: unknown): ManualItemInput {
@@ -61,43 +35,48 @@ function validate(input: unknown): ManualItemInput {
 }
 
 export function getManualItems(): ManualItem[] {
-  return load().manualItems;
+  return getDb()
+    .prepare('SELECT id, title, course, due_at AS dueAt FROM manual_items ORDER BY due_at')
+    .all() as unknown as ManualItem[];
 }
 
 export function addManualItem(input: unknown): ManualItem {
   const item: ManualItem = { id: `manual-${randomUUID()}`, ...validate(input) };
-  const data = load();
-  save({ ...data, manualItems: [...data.manualItems, item] });
+  getDb()
+    .prepare('INSERT INTO manual_items (id, title, course, due_at, created_at) VALUES (?, ?, ?, ?, ?)')
+    .run(item.id, item.title, item.course, item.dueAt, new Date().toISOString());
   return item;
 }
 
 export function updateManualItem(id: string, input: unknown): void {
   const clean = validate(input);
-  const data = load();
-  if (!data.manualItems.some((m) => m.id === id)) throw new Error('That item no longer exists.');
-  save({ ...data, manualItems: data.manualItems.map((m) => (m.id === id ? { id, ...clean } : m)) });
+  const result = getDb()
+    .prepare('UPDATE manual_items SET title = ?, course = ?, due_at = ? WHERE id = ?')
+    .run(clean.title, clean.course, clean.dueAt, id);
+  if (result.changes === 0) throw new Error('That item no longer exists.');
 }
 
 export function deleteManualItem(id: string): void {
-  const data = load();
-  save({
-    ...data,
-    manualItems: data.manualItems.filter((m) => m.id !== id),
-    completedIds: data.completedIds.filter((c) => c !== id),
+  transaction(() => {
+    getDb().prepare('DELETE FROM manual_items WHERE id = ?').run(id);
+    getDb().prepare('DELETE FROM completed WHERE id = ?').run(id);
   });
 }
 
 export function getNotifiedKeys(): Set<string> {
-    return new Set(load().notified.map((n) => n.key));
+  const rows = getDb().prepare('SELECT key FROM notified').all() as { key: string }[];
+  return new Set(rows.map((r) => r.key));
 }
 
 export function markNotified(entries: { key: string; dueAt: string }[]): void {
-    const data = load();
-    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
-    const kept = data.notified.filter((n) => new Date(n.dueAt).getTime() > weekAgo);
-    save({ ...data, notified: [...kept, ...entries] });
+  const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  transaction(() => {
+    getDb().prepare('DELETE FROM notified WHERE due_at < ?').run(weekAgo);
+    const insert = getDb().prepare('INSERT OR IGNORE INTO notified (key, due_at) VALUES (?, ?)');
+    for (const e of entries) insert.run(e.key, e.dueAt);
+  });
 }
 
 export function clearNotified(): void {
-  save({ ...load(), notified: [] });
+  getDb().exec('DELETE FROM notified');
 }

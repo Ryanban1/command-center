@@ -1,0 +1,117 @@
+import { app } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { json } from 'node:stream/consumers';
+
+const MIGRATIONS: string[] = [
+    `
+  CREATE TABLE completed (
+    id           TEXT PRIMARY KEY,   -- Canvas or manual item ID
+    completed_at TEXT NOT NULL       -- ISO date
+  );
+
+  CREATE TABLE manual_items (
+    id         TEXT PRIMARY KEY,
+    title      TEXT NOT NULL,
+    course     TEXT NOT NULL DEFAULT '',
+    due_at     TEXT NOT NULL,        -- ISO date
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE notified (
+    key    TEXT PRIMARY KEY,         -- "itemId@dueAt"
+    due_at TEXT NOT NULL
+  );
+  `,
+];
+
+let db: DatabaseSync | null = null;
+
+export function getDb(): DatabaseSync {
+    if (db) return db;
+
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    db = new DatabaseSync(path.join(app.getPath('userData'), 'command-center.db'));
+    db.exec('PRAGMA journal_mode = WAL');
+    db.exec('PRAGMA foreign_keys = ON');
+
+    migrate(db);
+    importLegacyJson(db);
+    return db;
+}
+
+export function closeDb(): void {
+    db?.close();
+    db = null;
+}
+
+export function transaction<T>(fn: () => T): T {
+    const database = getDb();
+    database.exec('BEGIN');
+    try {
+        const result = fn();
+        database.exec('COMMIT');
+        return result;
+    } catch (err) {
+        database.exec('ROLLBACK');
+        throw err;
+    }
+}
+
+function migrate(database: DatabaseSync): void {
+    const { user_version: current } = database.prepare('PRAGMA user_version').get() as {
+        user_version: number;
+    };
+
+    for (let version = current + 1; version <= MIGRATIONS.length; version++) {
+        database.exec('BEGIN');
+        try {
+            database.exec(MIGRATIONS[version - 1]);
+            database.exec(`PRAGMA user_version = ${version}`);
+            database.exec('COMMIT');
+        } catch (err) {
+            database.exec('ROLLBACK');
+            throw new Error(`Database migration ${version} failed: ${(err as Error).message}`);
+        }
+    }
+}
+
+function importLegacyJson(database: DatabaseSync): void {
+    const jsonPath = path.join(app.getPath('userData'), 'user-data.json');
+    if (!fs.existsSync(jsonPath)) return;
+
+    let data: {
+        completedIds?: string[];
+        manualItems?: { id: string; title: string; course?: string; dueAt: string }[];
+        notified?: { key: string; dueAt: string }[];
+    };
+    try {
+        data = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+    } catch {
+        return;
+    }
+
+    const now = new Date().toISOString();
+    database.exec('BEGIN');
+    try {
+        const addCompleted = database.prepare('INSERT OR IGNORE INTO completed (id, completed_at) VALUES (?, ?)');
+        for (const id of data.completedIds ?? []) addCompleted.run(id, now);
+
+        const addItem = database.prepare(
+            'INSERT OR IGNORE INTO manual_items (id, title, course, due_at, created_at) VALUES (?, ?, ?, ?, ?)'
+        );
+        for (const m of data.manualItems ?? []) addItem.run(m.id, m.title, m.course ?? '', m.dueAt, now);
+
+        const addNotified = database.prepare('INSERT OR IGNORE INTO notified (key, due_at) VALUES (?, ?)');
+        for (const n of data.notified ?? []) addNotified.run(n.key, n.dueAt);
+
+        database.exec('COMMIT');
+    } catch (err) {
+        database.exec('ROLLBACK');
+        console.error('Importing user-data.json failed; it was left untouched:', err);
+        return;
+    }
+
+    fs.renameSync(jsonPath, `${jsonPath}.imported`);
+}
