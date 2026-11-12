@@ -1,4 +1,4 @@
-import { app, ipcMain, shell } from 'electron';
+import { app, globalShortcut, ipcMain, shell } from 'electron';
 import started from 'electron-squirrel-startup';
 import { getDashboardData } from './main/dashboard';
 import { createTrayAndPopover, setTrayCount, showPopover } from './main/popover';
@@ -20,6 +20,7 @@ import {
   setStatusLabel,
 } from './main/applications';
 import { openTracker } from './main/tracker';
+import { hideQuickAdd, registerQuickAddShortcut, showQuickAdd } from './main/quickAdd';
 
 if (started) {
   app.quit();
@@ -124,6 +125,8 @@ function registerIpcHandlers() {
 
   ipcMain.handle('tracker:open', () => openTracker());
 
+  ipcMain.handle('quick-add:close', () => hideQuickAdd());
+
   ipcMain.handle('links:open-job', (_event, url: string) => {
     if (typeof url === 'string' && /^https?:\/\//.test(url)) {
       return shell.openExternal(url);
@@ -142,6 +145,7 @@ app.whenReady().then(() => {
   registerIpcHandlers();
   createTrayAndPopover({
     onOpenTracker: openTracker,
+    onQuickAdd: showQuickAdd,
     onTestReminder: () => checkNow(reminderOptions, true),
     onResetReminders: () => {
       clearNotified();
@@ -149,9 +153,13 @@ app.whenReady().then(() => {
     },
   });
   startBackgroundChecks(reminderOptions);
+  registerQuickAddShortcut();
 });
 
-app.on('will-quit', closeDb);
+app.on('will-quit', () => {
+  globalShortcut.unregisterAll();
+  closeDb();
+});
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });

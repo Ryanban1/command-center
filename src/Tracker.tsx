@@ -10,7 +10,7 @@ import {
   type StatusChange,
   type TimelineEntryInput,
 } from './shared/types';
-import { friendlyError, toDateInput, toTimeInput } from './ui-helpers';
+import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
 
@@ -598,26 +598,6 @@ function ApplicationForm(props: {
       </form>
     </div>
   );
-}
-
-function normalize(text: string): string {
-  return text.trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function findDuplicate(
-  apps: Application[],
-  company: string,
-  role: string,
-  excludeId?: string,
-): Application | undefined {
-  if (!company.trim() || !role.trim()) return undefined;
-  return apps.find(
-    (a) => a.id !== excludeId && normalize(a.company) === normalize(company) && normalize(a.role) === normalize(role),
-  );
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function isSoon(iso: string | null): boolean {

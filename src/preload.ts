@@ -23,6 +23,12 @@ const api = {
   updateManualItem: (id: string, input: ManualItemInput): Promise<void> =>
     ipcRenderer.invoke('items:update-manual', id, input),
   deleteManualItem: (id: string): Promise<void> => ipcRenderer.invoke('items:delete-manual', id),
+  closeQuickAdd: (): Promise<void> => ipcRenderer.invoke('quick-add:close'),
+  onQuickAddShown: (callback: (clipboardLink: string | null) => void): (() => void) => {
+    const listener = (_event: unknown, link: string | null) => callback(link);
+    ipcRenderer.on('quick-add:shown', listener);
+    return () => ipcRenderer.removeListener('quick-add:shown', listener);
+  },
   openTracker: (): Promise<void> => ipcRenderer.invoke('tracker:open'),
   openJobLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-job', url),
   listApplications: (): Promise<Application[]> => ipcRenderer.invoke('apps:list'),

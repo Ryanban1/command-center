@@ -666,3 +666,60 @@ footer {
   background: var(--hover);
   color: inherit;
 }
+
+.quick-add {
+  padding: 16px;
+  border-radius: 12px;
+  -webkit-app-region: drag;
+}
+
+.quick-add input,
+.quick-add button {
+  -webkit-app-region: no-drag;
+}
+
+.quick-add form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  height: 100%;
+}
+
+.quick-add h1 { margin-bottom: 4px; }
+
+.quick-add input {
+  font: inherit;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.quick-add input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+.quick-add footer {
+  margin-top: auto;
+  border-top: none;
+  padding-top: 0;
+}
+
+.quick-add .primary {
+  background: var(--accent);
+  color: white;
+  padding: 6px 14px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+
+.quick-add .primary:disabled { opacity: 0.5; }
+
+.quick-add.saved {
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}

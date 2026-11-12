@@ -1,5 +1,6 @@
 import { app, BrowserWindow, Menu, Tray, nativeImage, screen } from 'electron';
 import path from 'node:path';
+import { QUICK_ADD_SHORTCUT } from './quickAdd';
 
 const WIDTH = 360;
 const HEIGHT = 520;
@@ -68,7 +69,7 @@ export function setTrayCount(count: number) {
   tray?.setTitle(count > 0 ? `📚 ${count}` : '📚');
 }
 
-export function createTrayAndPopover(options: { onOpenTracker: () => void; onTestReminder: () => void; onResetReminders: () => void }) {
+export function createTrayAndPopover(options: { onOpenTracker: () => void; onTestReminder: () => void; onResetReminders: () => void; onQuickAdd: () => void; }) {
   popover = createPopoverWindow();
 
   tray = new Tray(nativeImage.createEmpty());
@@ -80,6 +81,7 @@ export function createTrayAndPopover(options: { onOpenTracker: () => void; onTes
   // Right-click menu
   const contextMenu = Menu.buildFromTemplate([
     { label: 'Open Application Tracker', click: options.onOpenTracker },
+    { label: 'Quick Add Application', accelerator: QUICK_ADD_SHORTCUT, click: options.onQuickAdd },
     { type: 'separator'},
     {
       label: 'Open at Login',
