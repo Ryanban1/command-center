@@ -645,3 +645,24 @@ footer {
   background: var(--accent);
   color: white;
 }
+
+.panel-close {
+  flex: none;
+  position: sticky;
+  top: 0;
+  align-self: flex-end;
+  margin-bottom: -44px;
+  z-index: 1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.panel-close:hover {
+  background: var(--hover);
+  color: inherit;
+}

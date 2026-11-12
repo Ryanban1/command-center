@@ -115,6 +115,9 @@ export default function Tracker() {
 
         {panel.mode !== 'closed' && (
           <aside className="panel">
+            <button className="panel-close" onClick={closePanel} title="Close (Esc)" aria-label="Close panel">
+              ×
+            </button>
             {panel.mode === 'add' ? (
               <ApplicationForm
                 key="new"
