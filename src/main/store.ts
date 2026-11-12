@@ -11,6 +11,7 @@ export interface ManualItem extends ManualItemInput {
 interface UserData {
   completedIds: string[];
   manualItems: ManualItem[];
+  notified: { key: string; dueAt: string }[];
 }
 
 const dataPath = () => path.join(app.getPath('userData'), 'user-data.json');
@@ -21,9 +22,10 @@ function load(): UserData {
     return {
       completedIds: Array.isArray(data.completedIds) ? data.completedIds : [],
       manualItems: Array.isArray(data.manualItems) ? data.manualItems : [],
+      notified: Array.isArray(data.notified) ? data.notified : [],
     };
   } catch {
-    return { completedIds: [], manualItems: [] };
+    return { completedIds: [], manualItems: [], notified: [] };
   }
 }
 
@@ -79,7 +81,23 @@ export function updateManualItem(id: string, input: unknown): void {
 export function deleteManualItem(id: string): void {
   const data = load();
   save({
+    ...data,
     manualItems: data.manualItems.filter((m) => m.id !== id),
     completedIds: data.completedIds.filter((c) => c !== id),
   });
+}
+
+export function getNotifiedKeys(): Set<string> {
+    return new Set(load().notified.map((n) => n.key));
+}
+
+export function markNotified(entries: { key: string; dueAt: string }[]): void {
+    const data = load();
+    const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const kept = data.notified.filter((n) => new Date(n.dueAt).getTime() > weekAgo);
+    save({ ...data, notified: [...kept, ...entries] });
+}
+
+export function clearNotified(): void {
+  save({ ...load(), notified: [] });
 }

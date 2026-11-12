@@ -51,37 +51,52 @@ function positionUnderTray(win: BrowserWindow, trayIcon: Tray) {
 
     win.setPosition(x, y, false);
 }
-
-function togglePopover() {
-    if (!popover || !tray) return;
-    if (popover.isVisible()) {
-        popover.hide();
-    } else {
-        positionUnderTray(popover, tray);
-        popover.show();
-        popover.focus();
-        popover.webContents.send('popover:shown');
-    }
+export function showPopover() {
+  if (!popover || !tray) return;
+  positionUnderTray(popover, tray);
+  popover.show();
+  popover.focus();
+  popover.webContents.send('popover:shown');
 }
 
-export function createTrayAndPopover() {
-    popover = createPopoverWindow();
-    
-    tray = new Tray(nativeImage.createEmpty());
-    tray.setTitle('A');
-    tray.setToolTip('Command Center');
+function togglePopover() {
+  if (popover?.isVisible()) popover.hide();
+  else showPopover();
+}
 
-    tray.on('click', togglePopover);
+export function setTrayCount(count: number) {
+  tray?.setTitle(count > 0 ? `📚 ${count}` : '📚');
+}
 
-    const contextMenu = Menu.buildFromTemplate([
-        {
-            label: 'Open DevTools',
-            click: () => popover?.webContents.openDevTools({ mode: 'detach' }),
-        },
-        { type: 'separator' },
-        { label: 'Quit Command Center', role: 'quit' },
-    ]);
-    tray.on('right-click', () => tray?.popUpContextMenu(contextMenu));
+export function createTrayAndPopover(options: { onTestReminder: () => void; onResetReminders: () => void }) {
+  popover = createPopoverWindow();
 
-    app.dock?.hide();
+  tray = new Tray(nativeImage.createEmpty());
+  tray.setTitle('📚');
+  tray.setToolTip('Command Center');
+
+  tray.on('click', togglePopover);
+
+  // Right-click menu
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: 'Open at Login',
+      type: 'checkbox',
+      checked: app.getLoginItemSettings().openAtLogin,
+      enabled: app.isPackaged,
+      click: (item) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+    },
+    { type: 'separator' },
+    { label: 'Check Reminders Now', click: options.onTestReminder },
+    { label: 'Reset Reminders', click: options.onResetReminders },
+    {
+      label: 'Open DevTools',
+      click: () => popover?.webContents.openDevTools({ mode: 'detach' }),
+    },
+    { type: 'separator' },
+    { label: 'Quit Command Center', role: 'quit' },
+  ]);
+  tray.on('right-click', () => tray?.popUpContextMenu(contextMenu));
+
+  app.dock?.hide();
 }

@@ -1,21 +1,25 @@
 import { app, ipcMain, shell } from 'electron';
 import started from 'electron-squirrel-startup';
-import { fetchAssignments } from './main/canvas';
-import { createTrayAndPopover } from './main/popover';
+import { getDashboardData } from './main/dashboard';
+import { createTrayAndPopover, setTrayCount, showPopover } from './main/popover';
+import { checkNow, countNeedsAttention, startBackgroundChecks } from './main/reminders';
 import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from './main/settings';
-import { 
-  addManualItem,
-  deleteManualItem,
-  getCompletedIds, 
-  getManualItems,
-  setDone,
-  updateManualItem, 
-} from './main/store';
-import type { DashboardData, DashboardItem } from './shared/types';
+import { addManualItem, deleteManualItem, setDone, updateManualItem, clearNotified } from './main/store';
+import type { DashboardData } from './shared/types';
 
 if (started) {
   app.quit();
 }
+
+function updateTrayCount(data: DashboardData) {
+  setTrayCount(countNeedsAttention(data.items, new Date()));
+}
+
+async function refreshTrayCount() {
+  updateTrayCount(await getDashboardData({ refetch: false }));
+}
+
+const reminderOptions = { onData: updateTrayCount, onNotificationClick: showPopover };
 
 function registerIpcHandlers() {
   ipcMain.handle('app:get-version', () => app.getVersion());
@@ -35,46 +39,35 @@ function registerIpcHandlers() {
     return getPublicSettings();
   });
 
-  ipcMain.handle('items:get', async (): Promise<DashboardData> => {
-    const canvas = await fetchAssignments(7, 7);
-    const completed = getCompletedIds();
-
-    const canvasItems: DashboardItem[] = canvas.ok
-      ? canvas.items.map((a) => ({ ...a, source: 'canvas', done: completed.has(a.id) }))
-      : [];
-    const manualItems: DashboardItem[] = getManualItems().map((m) => ({
-      ...m,
-      url: null,
-      source: 'manual',
-      done: completed.has(m.id),
-    }));
-
-    return {
-      items: [...canvasItems, ...manualItems].sort((a, b) => a.dueAt.localeCompare(b.dueAt)),
-      canvasError: canvas.ok ? null : canvas.error,
-      fetchedAt: new Date().toISOString(),
-    };
+  ipcMain.handle('items:get', async () => {
+    const data = await getDashboardData({ refetch: true });
+    updateTrayCount(data);
+    return data;
   });
 
-  ipcMain.handle('items:set-done', (_event, id: string, done: boolean) => {
+  ipcMain.handle('items:set-done', async (_event, id: string, done: boolean) => {
     if (typeof id !== 'string' || typeof done !== 'boolean') {
       throw new Error('Invalid arguments to items:set-done.');
     }
     setDone(id, done);
+    await refreshTrayCount();
   });
 
-  ipcMain.handle('items:add-manual', (_event, input: unknown) => {
+  ipcMain.handle('items:add-manual', async (_event, input: unknown) => {
     addManualItem(input);
+    await refreshTrayCount();
   });
 
-  ipcMain.handle('items:update-manual', (_event, id: string, input: unknown) => {
+  ipcMain.handle('items:update-manual', async (_event, id: string, input: unknown) => {
     if (typeof id !== 'string') throw new Error('Invalid item ID.');
     updateManualItem(id, input);
+    await refreshTrayCount();
   });
 
-  ipcMain.handle('items:delete-manual', (_event, id: string) => {
+  ipcMain.handle('items:delete-manual', async (_event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid item ID.');
     deleteManualItem(id);
+    await refreshTrayCount();
   });
 
   ipcMain.handle('links:open-canvas', (_event, url: string) => {
@@ -87,7 +80,14 @@ function registerIpcHandlers() {
 
 app.whenReady().then(() => {
   registerIpcHandlers();
-  createTrayAndPopover();
+  createTrayAndPopover({
+    onTestReminder: () => checkNow(reminderOptions, true),
+    onResetReminders: () => {
+      clearNotified();
+      checkNow(reminderOptions, true);
+    },
+  });
+  startBackgroundChecks(reminderOptions);
 });
 
 app.on('window-all-closed', () => {
