@@ -6,7 +6,9 @@ import {
   type ApplicationDetail,
   type ApplicationInput,
   type ApplicationStatus,
+  type RepeatableStatus,
   type StatusChange,
+  type TimelineEntryInput,
 } from './shared/types';
 import { friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
@@ -244,15 +246,29 @@ function DetailPanel(props: {
     reload();
   }, [reload, summary?.updatedAt]);
 
-  async function changeDate(historyId: number, date: string) {
+  async function timelineAction(action: () => Promise<void>): Promise<boolean> {
     setTimelineError('');
     try {
-      await window.api.setStatusDate(historyId, new Date(`${date}T12:00`).toISOString());
+      await action();
       reload();
+      return true;
     } catch (err) {
       setTimelineError(friendlyError(err));
+      return false;
     }
   }
+
+  const timeline: TimelineActions = {
+    onDateChange: (id, date) =>
+      timelineAction(() => window.api.setStatusDate(id, new Date(`${date}T12:00`).toISOString())),
+    onLabelChange: (id, label) => timelineAction(() => window.api.setStatusLabel(id, label)),
+    onDelete: (id) => timelineAction(() => window.api.deleteTimelineEntry(id)),
+    onAdd: async (input) => {
+      const ok = await timelineAction(() => window.api.addTimelineEntry(props.id, input));
+      if (ok) props.onChanged();
+      return ok;
+    },
+  };
 
   async function remove() {
     if (!confirmingDelete) {
@@ -275,7 +291,7 @@ function DetailPanel(props: {
         onSaved={props.onChanged}
         onCancel={props.onClose}
       />
-      <Timeline history={detail.history} onDateChange={changeDate} />
+      <Timeline history={detail.history} {...timeline} />
       {timelineError && <p className="error">{timelineError}</p>}
       <button className="danger delete-button" onClick={remove}>
         {confirmingDelete ? 'Really delete this application?' : 'Delete application'}
@@ -284,32 +300,132 @@ function DetailPanel(props: {
   );
 }
 
-function Timeline(props: { history: StatusChange[]; onDateChange: (historyId: number, date: string) => void }) {
+interface TimelineActions {
+  onDateChange: (historyId: number, date: string) => Promise<boolean>;
+  onLabelChange: (historyId: number, label: string) => Promise<boolean>;
+  onDelete: (historyId: number) => Promise<boolean>;
+  onAdd: (input: TimelineEntryInput) => Promise<boolean>;
+}
+
+function Timeline(props: { history: StatusChange[] } & TimelineActions) {
   return (
     <section className="timeline">
       <h2>Timeline</h2>
       <ol>
         {props.history.map((change) => (
-          <li key={change.id}>
-            <span className={`dot status-${change.status}`} />
-            <span>{STATUS_LABELS[change.status]}</span>
-            {change.status === 'applied' ? (
-              <span className="muted" title="Change this with “Applied on” above">
-                {formatDate(change.changedAt)}
-              </span>
-            ) : (
-              <input
-                type="date"
-                className="timeline-date"
-                value={toDateInput(new Date(change.changedAt))}
-                onChange={(e) => e.target.value && props.onDateChange(change.id, e.target.value)}
-                title="When this happened"
-              />
-            )}
-          </li>
+          <TimelineRow key={change.id} change={change} {...props} />
         ))}
       </ol>
+      <AddRound onAdd={props.onAdd} />
     </section>
+  );
+}
+
+function TimelineRow(props: { change: StatusChange } & TimelineActions) {
+  const { change } = props;
+  const statusName = STATUS_LABELS[change.status];
+  const [label, setLabel] = useState(change.label);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+
+  function saveLabel() {
+    if (label.trim() !== change.label) props.onLabelChange(change.id, label.trim());
+  }
+
+  return (
+    <li>
+      <span className={`dot status-${change.status}`} />
+      <div className="entry">
+        <input
+          className="entry-name"
+          value={label}
+          placeholder={statusName}
+          maxLength={100}
+          title="Click to rename"
+          onChange={(e) => setLabel(e.target.value)}
+          onBlur={saveLabel}
+          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        />
+        {/* Once renamed, still show which stage it is */}
+        {change.label && <span className="entry-status">{statusName}</span>}
+      </div>
+      {change.status === 'applied' ? (
+        <span className="entry-date muted" title="Change this with “Applied on” above">
+          {formatDate(change.changedAt)}
+        </span>
+      ) : (
+        <input
+          type="date"
+          className="entry-date timeline-date"
+          value={toDateInput(new Date(change.changedAt))}
+          onChange={(e) => e.target.value && props.onDateChange(change.id, e.target.value)}
+          title="When this happened"
+        />
+      )}
+      {change.status !== 'applied' ? (
+        <button
+          className={confirmingDelete ? 'entry-delete confirming' : 'entry-delete'}
+          title="Remove this entry"
+          onClick={() => (confirmingDelete ? props.onDelete(change.id) : setConfirmingDelete(true))}
+          onBlur={() => setConfirmingDelete(false)}
+        >
+          {confirmingDelete ? 'Delete?' : '×'}
+        </button>
+      ) : (
+        <span className="entry-delete-spacer" />
+      )}
+    </li>
+  );
+}
+
+function AddRound(props: { onAdd: (input: TimelineEntryInput) => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [status, setStatus] = useState<RepeatableStatus>('interview');
+  const [date, setDate] = useState(toDateInput(new Date()));
+  const [label, setLabel] = useState('');
+
+  if (!open) {
+    return (
+      <button className="add-round" onClick={() => setOpen(true)}>
+        + Add round
+      </button>
+    );
+  }
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const ok = await props.onAdd({ status, changedAt: new Date(`${date}T12:00`).toISOString(), label });
+    if (ok) {
+      setOpen(false);
+      setLabel('');
+    }
+  }
+
+  return (
+    <form className="add-round-form" onSubmit={submit}>
+      <div className="row">
+        <select value={status} onChange={(e) => setStatus(e.target.value as RepeatableStatus)}>
+          <option value="oa">{STATUS_LABELS.oa}</option>
+          <option value="interview">{STATUS_LABELS.interview}</option>
+        </select>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
+      <input
+        value={label}
+        onChange={(e) => setLabel(e.target.value)}
+        placeholder="Name (optional), e.g. Final interview"
+        maxLength={100}
+        autoFocus
+      />
+      <div className="buttons">
+        <span className="spacer" />
+        <button type="button" onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+        <button type="submit" className="primary" disabled={!date}>
+          Add
+        </button>
+      </div>
+    </form>
   );
 }
 
@@ -505,3 +621,4 @@ function isSoon(iso: string | null): boolean {
   if (!iso) return false;
   return new Date(iso).getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
 }
+

@@ -72,6 +72,9 @@ const MIGRATIONS: string[] = [
   SET changed_at = (SELECT applied_at FROM applications a WHERE a.id = status_history.application_id)
   WHERE status = 'applied';
   `,
+  `
+  ALTER TABLE status_history ADD COLUMN label TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 let db: DatabaseSync | null = null;

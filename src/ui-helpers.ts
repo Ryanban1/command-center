@@ -9,5 +9,5 @@ export function toDateInput(d: Date): string {
 }
 
 export function toTimeInput(d: Date): string {
-    return `${pad(d.getHours())}:${pad(d.getDate())}`;
+    return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

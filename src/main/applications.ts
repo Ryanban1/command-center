@@ -8,6 +8,8 @@ import {
   type ApplicationInput,
   type ApplicationStatus,
   type StatusChange,
+  REPEATABLE_STATUSES,
+  type RepeatableStatus,
 } from '../shared/types';
 import { getDb, transaction } from './db';
 
@@ -24,6 +26,19 @@ function isStatus(value: unknown): value is ApplicationStatus {
 function isValidDate(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
 }
+
+function isRepeatable(value: unknown): value is RepeatableStatus {
+  return typeof value === 'string' && (REPEATABLE_STATUSES as readonly string[]).includes(value);
+}
+
+const STAGE_RANK: Record<ApplicationStatus, number> = {
+  applied: 0,
+  oa: 1,
+  interview: 2,
+  offer: 3,
+  rejected: 4,
+  withdrawn: 4,
+};
 
 function requiredText(value: unknown, label: string, max = 200): string {
   if (typeof value !== 'string' || !value.trim()) throw new Error(`${label} is required.`);
@@ -76,7 +91,7 @@ export function getApplication(id: string): ApplicationDetail | null {
 
   const history = getDb()
     .prepare(
-      'SELECT id, status, changed_at AS changedAt FROM status_history WHERE application_id = ? ORDER BY changed_at, id',
+      'SELECT id, status, changed_at AS changedAt, label FROM status_history WHERE application_id = ? ORDER BY changed_at, id',
     )
     .all(id) as unknown as StatusChange[];
 
@@ -96,14 +111,16 @@ function moveTimeline(applicationId: string, from: ApplicationStatus, to: Applic
     .prepare('SELECT id, status FROM status_history WHERE application_id = ? ORDER BY changed_at, id')
     .all(applicationId) as { id: number; status: ApplicationStatus }[];
 
-  const earlier = history.findIndex((h) => h.status === to);
-  if (earlier === -1) {
+  const latest = history.findLastIndex((h) => h.status === to);
+  if (latest === -1) {
     recordStatus(applicationId, to, at);
     return;
   }
 
   const remove = getDb().prepare('DELETE FROM status_history WHERE id = ?');
-  for (const later of history.slice(earlier + 1)) remove.run(later.id);
+  for (const later of history.slice(latest + 1)) {
+    if (STAGE_RANK[later.status] > STAGE_RANK[to]) remove.run(later.id);
+  }
 }
 
 export function createApplication(input: unknown): Application {
@@ -203,6 +220,66 @@ export function setStatusDate(historyId: unknown, date: unknown): void {
   if (result.changes === 0) throw new Error('That timeline entry can’t be changed here.');
 }
 
+export function addTimelineEntry(applicationId: unknown, input: unknown): void {
+  if (typeof applicationId !== 'string') throw new Error('Invalid application ID.');
+  const raw = (input ?? {}) as Record<string, unknown>;
+  if (!isRepeatable(raw.status)) throw new Error('Only online assessments and interviews can be added as rounds.');
+  if (!isValidDate(raw.changedAt)) throw new Error('Pick a valid date.');
+  const label = optionalText(raw.label, 'Name', 100);
+  const status = raw.status;
+
+  transaction(() => {
+    const current = getDb().prepare('SELECT status FROM applications WHERE id = ?').get(applicationId) as
+      | { status: ApplicationStatus }
+      | undefined;
+    if (!current) throw new Error('That application no longer exists.');
+
+    getDb()
+      .prepare('INSERT INTO status_history (application_id, status, changed_at, label) VALUES (?, ?, ?, ?)')
+      .run(applicationId, status, new Date(raw.changedAt as string).toISOString(), label);
+
+    const isActive = STAGE_RANK[current.status] < STAGE_RANK.offer;
+    if (isActive && STAGE_RANK[status] > STAGE_RANK[current.status]) {
+      getDb()
+        .prepare('UPDATE applications SET status = ?, updated_at = ? WHERE id = ?')
+        .run(status, new Date().toISOString(), applicationId);
+    }
+  });
+}
+
+export function setStatusLabel(historyId: unknown, label: unknown): void {
+  if (typeof historyId !== 'number' || !Number.isInteger(historyId)) throw new Error('Invalid timeline entry.');
+  const clean = optionalText(label, 'Name', 100);
+  const result = getDb().prepare('UPDATE status_history SET label = ? WHERE id = ?').run(clean, historyId);
+  if (result.changes === 0) throw new Error('That timeline entry no longer exists.');
+}
+
+export function deleteTimelineEntry(historyId: unknown): void {
+  if (typeof historyId !== 'number' || !Number.isInteger(historyId)) throw new Error('Invalid timeline entry.');
+
+  transaction(() => {
+    const entry = getDb()
+      .prepare(
+        `SELECT h.application_id AS applicationId, h.status, a.status AS currentStatus
+         FROM status_history h JOIN applications a ON a.id = h.application_id
+         WHERE h.id = ?`,
+      )
+      .get(historyId) as { applicationId: string; status: ApplicationStatus; currentStatus: ApplicationStatus } | undefined;
+    if (!entry) throw new Error('That timeline entry no longer exists.');
+    if (entry.status === 'applied') throw new Error('The Applied entry can’t be removed.');
+
+    if (entry.status === entry.currentStatus) {
+      const { n } = getDb()
+        .prepare('SELECT COUNT(*) AS n FROM status_history WHERE application_id = ? AND status = ?')
+        .get(entry.applicationId, entry.status) as { n: number };
+      if (n <= 1) throw new Error('This is the only entry for the current status. Change the status instead.');
+    }
+
+    getDb().prepare('DELETE FROM status_history WHERE id = ?').run(historyId);
+  });
+}
+
 export function deleteApplication(id: string): void {
   getDb().prepare('DELETE FROM applications WHERE id = ?').run(id);
 }
+

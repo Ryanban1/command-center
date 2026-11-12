@@ -15,6 +15,9 @@ import {
   setApplicationStatus,
   updateApplication,
   setStatusDate,
+  addTimelineEntry,
+  deleteTimelineEntry,
+  setStatusLabel,
 } from './main/applications';
 import { openTracker } from './main/tracker';
 
@@ -103,7 +106,17 @@ function registerIpcHandlers() {
   ipcMain.handle('apps:set-status-date', (_event, historyId: unknown, date: unknown) => {
     setStatusDate(historyId, date);
   });
+  ipcMain.handle('apps:add-timeline-entry', (_event, applicationId: unknown, input: unknown) => {
+    addTimelineEntry(applicationId, input);
+  });
 
+  ipcMain.handle('apps:set-status-label', (_event, historyId: unknown, label: unknown) => {
+    setStatusLabel(historyId, label);
+  });
+
+  ipcMain.handle('apps:delete-timeline-entry', (_event, historyId: unknown) => {
+    deleteTimelineEntry(historyId);
+  });
   ipcMain.handle('apps:delete', (_event, id: string) => {
     if (typeof id !== 'string') throw new Error('Invalid application ID.');
     deleteApplication(id);

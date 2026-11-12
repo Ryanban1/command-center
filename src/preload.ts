@@ -7,6 +7,7 @@ import type {
   DashboardData,
   ManualItemInput,
   PublicSettings,
+  TimelineEntryInput,
 } from './shared/types';
 
 const api = {
@@ -33,6 +34,12 @@ const api = {
     ipcRenderer.invoke('apps:set-status', id, status),
   setStatusDate: (historyId: number, date: string): Promise<void> =>
     ipcRenderer.invoke('apps:set-status-date', historyId, date),
+    addTimelineEntry: (applicationId: string, input: TimelineEntryInput): Promise<void> =>
+    ipcRenderer.invoke('apps:add-timeline-entry', applicationId, input),
+  setStatusLabel: (historyId: number, label: string): Promise<void> =>
+    ipcRenderer.invoke('apps:set-status-label', historyId, label),
+  deleteTimelineEntry: (historyId: number): Promise<void> =>
+    ipcRenderer.invoke('apps:delete-timeline-entry', historyId),
   deleteApplication: (id: string): Promise<void> => ipcRenderer.invoke('apps:delete', id),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {

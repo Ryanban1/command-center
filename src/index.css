@@ -528,3 +528,120 @@ footer {
   color: var(--error);
   font-size: 12px;
 }
+
+/* Timeline entries: name (renamable), status, date, delete */
+.timeline li { align-items: flex-start; }
+
+.timeline .dot {
+  margin-top: 6px;
+  flex: none;
+}
+
+.entry {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.entry-name {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 1px 4px;
+  width: 100%;
+}
+
+.entry-name::placeholder {
+  color: inherit; /* an unnamed entry shows its status name in normal text */
+}
+
+.entry-name:hover,
+.entry-name:focus,
+.entry-date.timeline-date:hover,
+.entry-date.timeline-date:focus {
+  border-color: var(--border);
+}
+
+.entry-status {
+  font-size: 11px;
+  color: var(--muted);
+  padding-left: 5px;
+}
+
+.entry-date {
+  flex: none;
+  margin-left: 0;
+  padding-top: 2px;
+}
+
+.entry-delete,
+.entry-delete-spacer {
+  flex: none;
+  width: 18px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.entry-delete:hover { color: var(--error); }
+
+.entry-delete.confirming {
+  width: auto;
+  color: var(--error);
+  font-size: 11px;
+}
+
+.add-round {
+  margin-top: 8px;
+  color: var(--accent);
+  font-size: 12px;
+}
+
+.add-round-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.add-round-form .row {
+  display: flex;
+  gap: 6px;
+}
+
+.add-round-form input,
+.add-round-form select {
+  font: inherit;
+  font-size: 12px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  min-width: 0;
+  flex: 1;
+}
+
+.add-round-form .buttons {
+  display: flex;
+  gap: 6px;
+}
+
+.add-round-form .buttons button {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+}
+
+.add-round-form .spacer { flex: 1; }
+
+.add-round-form .primary {
+  background: var(--accent);
+  color: white;
+}

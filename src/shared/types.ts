@@ -67,9 +67,20 @@ export interface Application extends ApplicationInput {
   updatedAt: string;
 }
 
+export const REPEATABLE_STATUSES = ['oa', 'interview'] as const satisfies readonly ApplicationStatus[];
+export type RepeatableStatus = (typeof REPEATABLE_STATUSES)[number];
+
 export interface StatusChange {
+  id: number;
   status: ApplicationStatus;
   changedAt: string;
+  label: string;
+}
+
+export interface TimelineEntryInput {
+  status: RepeatableStatus;
+  changedAt: string;
+  label: string;
 }
 
 export interface ApplicationDetail extends Application {
