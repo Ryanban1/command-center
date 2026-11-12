@@ -15,6 +15,7 @@ import {
   setApplicationStatus,
   updateApplication,
 } from './main/applications';
+import { openTracker } from './main/tracker';
 
 if (started) {
   app.quit();
@@ -103,6 +104,14 @@ function registerIpcHandlers() {
     deleteApplication(id);
   });
 
+  ipcMain.handle('tracker:open', () => openTracker());
+
+  ipcMain.handle('links:open-job', (_event, url: string) => {
+    if (typeof url === 'string' && /^https?:\/\//.test(url)) {
+      return shell.openExternal(url);
+    }
+  });
+
   ipcMain.handle('links:open-canvas', (_event, url: string) => {
     const canvasUrl = getCanvasUrl();
     if (typeof url === 'string' && canvasUrl && url.startsWith(`${canvasUrl}/`)) {
@@ -114,6 +123,7 @@ function registerIpcHandlers() {
 app.whenReady().then(() => {
   registerIpcHandlers();
   createTrayAndPopover({
+    onOpenTracker: openTracker,
     onTestReminder: () => checkNow(reminderOptions, true),
     onResetReminders: () => {
       clearNotified();

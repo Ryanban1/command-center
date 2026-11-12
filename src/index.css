@@ -297,3 +297,124 @@ footer {
 
 .form .primary:disabled { opacity: 0.5; }
 .form .danger { color: var(--error); }
+
+.tracker {
+  padding: 16px 20px;
+  gap: 12px;
+}
+
+.tracker header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.tracker h1 { font-size: 20px; }
+
+.search {
+  flex: 1;
+  max-width: 360px;
+  margin-left: auto;
+  font: inherit;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.filter {
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.filter.selected {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.filter .count {
+  margin-left: 6px;
+  color: var(--muted);
+}
+
+.table-wrap {
+  flex: 1;
+  overflow-y: auto;
+  border-top: 1px solid var(--border);
+}
+
+.tracker table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.tracker th {
+  position: sticky;
+  top: 0;
+  background: var(--bg);
+  text-align: left;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tracker td {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+
+.tracker tbody tr:hover { background: var(--hover); }
+.tracker .company { font-weight: 600; }
+
+.tracker .soon {
+  color: var(--error);
+  font-weight: 500;
+}
+
+.empty-state {
+  text-align: center;
+  color: var(--muted);
+  margin-top: 48px;
+}
+
+.link-button {
+  color: var(--accent);
+  font-size: 14px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.link-button:hover { background: var(--hover); }
+
+.status {
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  color: var(--status-color);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+}
+
+.status-applied { --status-color: #0a84ff; }
+.status-oa { --status-color: #bf5af2; }
+.status-interview { --status-color: #ff9f0a; }
+.status-offer { --status-color: #30d158; }
+.status-rejected { --status-color: #8e8e93; }
+.status-withdrawn { --status-color: #8e8e93; }

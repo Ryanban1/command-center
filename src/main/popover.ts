@@ -68,7 +68,7 @@ export function setTrayCount(count: number) {
   tray?.setTitle(count > 0 ? `📚 ${count}` : '📚');
 }
 
-export function createTrayAndPopover(options: { onTestReminder: () => void; onResetReminders: () => void }) {
+export function createTrayAndPopover(options: { onOpenTracker: () => void; onTestReminder: () => void; onResetReminders: () => void }) {
   popover = createPopoverWindow();
 
   tray = new Tray(nativeImage.createEmpty());
@@ -79,6 +79,8 @@ export function createTrayAndPopover(options: { onTestReminder: () => void; onRe
 
   // Right-click menu
   const contextMenu = Menu.buildFromTemplate([
+    { label: 'Open Application Tracker', click: options.onOpenTracker },
+    { type: 'separator'},
     {
       label: 'Open at Login',
       type: 'checkbox',

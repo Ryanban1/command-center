@@ -115,6 +115,9 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
       <header>
         <h1>Due this week</h1>
         <div className="actions">
+          <button onClick={() => window.api.openTracker()} title="Application tracker">
+            💼
+          </button>
           <button onClick={() => setView({ mode: 'add' })} title="Add an item">
             +
           </button>
@@ -373,7 +376,6 @@ function toDateInput(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** "14:05" in local time */
 function toTimeInput(d: Date): string {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }

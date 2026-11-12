@@ -22,6 +22,8 @@ const api = {
   updateManualItem: (id: string, input: ManualItemInput): Promise<void> =>
     ipcRenderer.invoke('items:update-manual', id, input),
   deleteManualItem: (id: string): Promise<void> => ipcRenderer.invoke('items:delete-manual', id),
+  openTracker: (): Promise<void> => ipcRenderer.invoke('tracker:open'),
+  openJobLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-job', url),
   listApplications: (): Promise<Application[]> => ipcRenderer.invoke('apps:list'),
   getApplication: (id: string): Promise<ApplicationDetail | null> => ipcRenderer.invoke('apps:get', id),
   createApplication: (input: ApplicationInput): Promise<Application> => ipcRenderer.invoke('apps:create', input),
