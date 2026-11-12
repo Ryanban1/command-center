@@ -36,3 +36,43 @@ export interface DashboardData {
 export type FetchResult<T> =
   | { ok: true; items: T[]; fetchedAt: string }
   | { ok: false; error: string };
+
+export const APPLICATION_STATUSES = ['applied', 'oa', 'interview', 'offer', 'rejected', 'withdrawn'] as const;
+
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export const STATUS_LABELS: Record<ApplicationStatus, string> = {
+  applied: 'Applied',
+  oa: 'Online Assessment',
+  interview: 'Interviewing',
+  offer: 'Offer',
+  rejected: 'Rejected',
+  withdrawn: 'Withdrawn',
+};
+
+export interface ApplicationInput {
+  company: string;
+  role: string;
+  status: ApplicationStatus;
+  link: string;
+  location: string;
+  notes: string;
+  appliedAt: string;
+  deadlineAt: string | null;
+}
+
+export interface Application extends ApplicationInput {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StatusChange {
+  status: ApplicationStatus;
+  changedAt: string;
+}
+
+/** One application plus its full status timeline. */
+export interface ApplicationDetail extends Application {
+  history: StatusChange[];
+}

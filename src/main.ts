@@ -7,6 +7,14 @@ import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from
 import { addManualItem, deleteManualItem, setDone, updateManualItem, clearNotified } from './main/store';
 import type { DashboardData } from './shared/types';
 import { closeDb } from './main/db';
+import {
+  createApplication,
+  deleteApplication,
+  getApplication,
+  listApplications,
+  setApplicationStatus,
+  updateApplication,
+} from './main/applications';
 
 if (started) {
   app.quit();
@@ -69,6 +77,30 @@ function registerIpcHandlers() {
     if (typeof id !== 'string') throw new Error('Invalid item ID.');
     deleteManualItem(id);
     await refreshTrayCount();
+  });
+
+  ipcMain.handle('apps:list', () => listApplications());
+
+  ipcMain.handle('apps:get', (_event, id: string) => {
+    if (typeof id !== 'string') throw new Error('Invalid application ID.');
+    return getApplication(id);
+  });
+
+  ipcMain.handle('apps:create', (_event, input: unknown) => createApplication(input));
+
+  ipcMain.handle('apps:update', (_event, id: string, input: unknown) => {
+    if (typeof id !== 'string') throw new Error('Invalid application ID.');
+    updateApplication(id, input);
+  });
+
+  ipcMain.handle('apps:set-status', (_event, id: string, status: unknown) => {
+    if (typeof id !== 'string') throw new Error('Invalid application ID.');
+    setApplicationStatus(id, status);
+  });
+
+  ipcMain.handle('apps:delete', (_event, id: string) => {
+    if (typeof id !== 'string') throw new Error('Invalid application ID.');
+    deleteApplication(id);
   });
 
   ipcMain.handle('links:open-canvas', (_event, url: string) => {

@@ -24,6 +24,34 @@ const MIGRATIONS: string[] = [
     due_at TEXT NOT NULL
   );
   `,
+  `
+  CREATE TABLE applications (
+    id          TEXT PRIMARY KEY,
+    company     TEXT NOT NULL,
+    role        TEXT NOT NULL,
+    status      TEXT NOT NULL
+                CHECK (status IN ('applied', 'oa', 'interview', 'offer', 'rejected', 'withdrawn')),
+    link        TEXT NOT NULL DEFAULT '',
+    location    TEXT NOT NULL DEFAULT '',
+    notes       TEXT NOT NULL DEFAULT '',
+    applied_at  TEXT NOT NULL,       -- ISO date
+    deadline_at TEXT,                -- optional, e.g. when an OA is due (NULL = none)
+    created_at  TEXT NOT NULL,
+    updated_at  TEXT NOT NULL
+  );
+
+  -- Every status an application has ever had, with when it changed
+  CREATE TABLE status_history (
+    id             INTEGER PRIMARY KEY AUTOINCREMENT,
+    application_id TEXT NOT NULL REFERENCES applications(id) ON DELETE CASCADE,
+    status         TEXT NOT NULL,
+    changed_at     TEXT NOT NULL
+  );
+
+  -- Indexes make these lookups fast as the tables grow
+  CREATE INDEX idx_status_history_application ON status_history (application_id, changed_at);
+  CREATE INDEX idx_applications_status ON applications (status);
+  `,
 ];
 
 let db: DatabaseSync | null = null;
