@@ -29,7 +29,12 @@ const api = {
     ipcRenderer.on('quick-add:shown', listener);
     return () => ipcRenderer.removeListener('quick-add:shown', listener);
   },
-  openTracker: (): Promise<void> => ipcRenderer.invoke('tracker:open'),
+  onTrackerSelect: (callback: (applicationId: string) => void): (() => void) => {
+    const listener = (_event: unknown, id: string) => callback(id);
+    ipcRenderer.on('tracker:select', listener);
+    return () => ipcRenderer.removeListener('tracker:select', listener);
+  },
+  openTracker: (applicationId?: string): Promise<void> => ipcRenderer.invoke('tracker:open', applicationId),
   openJobLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-job', url),
   listApplications: (): Promise<Application[]> => ipcRenderer.invoke('apps:list'),
   getApplication: (id: string): Promise<ApplicationDetail | null> => ipcRenderer.invoke('apps:get', id),

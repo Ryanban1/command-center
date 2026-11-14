@@ -31,16 +31,18 @@ export function countNeedsAttention(items: DashboardItem[], now: Date): number {
 }
 
 export function notificationText(items: DashboardItem[], now: Date): { title: string; body: string } {
-    if (items.length === 1) {
-        const item = items[0];
-        const due = new Date(item.dueAt);
-        const day = due.toDateString() === now.toDateString() ? 'today' : 'tomorrow';
-        const time = due.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
-        return { title: `Due ${day} at ${time}`, body: item.course ? `${item.title} · ${item.course}` : item.title };
-    }
-    const names = items.slice(0, 3).map((i) => i.title);
-    const more = items.length > 3 ? `, and ${items.length - 3} more` : '';
-    return { title: `${items.length}  things due in the next 24 hours`, body: names.join(', ') + more};
+  if (items.length === 1) {
+    const item = items[0];
+    const due = new Date(item.dueAt);
+    const day = due.toDateString() === now.toDateString() ? 'today' : 'tomorrow';
+    const body = item.course ? `${item.title} · ${item.course}` : item.title;
+    if (item.allDay) return { title: day === 'today' ? 'Today' : 'Tomorrow', body };
+    const time = due.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+    return { title: `Due ${day} at ${time}`, body };
+  }
+  const names = items.slice(0, 3).map((i) => i.title);
+  const more = items.length > 3 ? `, and ${items.length - 3} more` : '';
+  return { title: `${items.length} things in the next 24 hours`, body: names.join(', ') + more };
 }
 
 interface ReminderOptions {

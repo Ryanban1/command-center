@@ -17,16 +17,6 @@ export interface ManualItemInput {
   dueAt: string;
 }
 
-export interface DashboardItem {
-  id: string;
-  title: string;
-  course: string;
-  dueAt: string;
-  url: string | null;
-  source: 'canvas' | 'manual';
-  done: boolean;
-}
-
 export interface DashboardData {
   items: DashboardItem[];
   canvasError: string | null;
@@ -87,8 +77,14 @@ export interface ApplicationDetail extends Application {
   history: StatusChange[];
 }
 
-export interface StatusChange {
-  id: number;
-  status: ApplicationStatus;
-  changedAt: string;
+export interface DashboardItem {
+  id: string;
+  title: string;
+  course: string;
+  dueAt: string;
+  url: string | null;
+  source: 'canvas' | 'manual' | 'application';
+  applicationId?: string;
+  allDay: boolean;
+  done: boolean;
 }

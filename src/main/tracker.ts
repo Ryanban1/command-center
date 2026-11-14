@@ -3,10 +3,11 @@ import path from 'node:path';
 
 let trackerWindow: BrowserWindow | null = null;
 
-export function openTracker() {
+export function openTracker(applicationId?: string) {
     if (trackerWindow) {
         if (trackerWindow.isMinimized()) trackerWindow.restore();
         trackerWindow.focus();
+        if (applicationId) trackerWindow.webContents.send('tracker:select', applicationId);
         return;
     }
 
@@ -38,6 +39,12 @@ export function openTracker() {
     trackerWindow.webContents.on('will-navigate', (event) => event.preventDefault());
 
     trackerWindow.once('ready-to-show', () => trackerWindow?.show());
+
+    if (applicationId) {
+        trackerWindow.webContents.once('did-finish-load', () =>
+         trackerWindow?.webContents.send('tracker:select', applicationId),
+        );
+    }
 
     app.dock?.show();
     trackerWindow.on('closed', () => {

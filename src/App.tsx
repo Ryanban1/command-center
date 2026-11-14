@@ -91,7 +91,8 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
   }
 
   function openItem(item: DashboardItem) {
-    if (item.url) window.api.openCanvasLink(item.url);
+    if (item.source === 'canvas' && item.url) window.api.openCanvasLink(item.url);
+    else if (item.source === 'application') window.api.openTracker(item.applicationId);
     else setView({ mode: 'edit', item });
   }
 
@@ -143,7 +144,8 @@ function Dashboard({ onDisconnect }: { onDisconnect: () => void }) {
 }
 
 function courseNames(items: DashboardItem[]): string[] {
-  return [...new Set(items.map((i) => i.course).filter(Boolean))].sort();
+  const school = items.filter((i) => i.source !== 'application');
+  return [...new Set(school.map((i) => i.course).filter(Boolean))].sort();
 }
 
 interface Sections {
@@ -249,13 +251,13 @@ function ItemRow(props: { item: DashboardItem; showDate?: boolean } & RowActions
       </button>
       <button className="text" onClick={() => props.onOpen(item)}>
         <span className="title">
-          {item.title}
           {item.source === 'manual' && <span className="tag">mine</span>}
+          {item.source === 'application' && <span className="tag job">job</span>}
         </span>
         <span className="meta">
-          {item.course && `${item.course} · `}
-          {props.showDate && `${formatDay(item.dueAt)} · `}
-          {formatTime(item.dueAt)}
+          {[item.course, props.showDate && formatDay(item.dueAt), !item.allDay && formatTime(item.dueAt)]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </button>
     </div>

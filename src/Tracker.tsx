@@ -36,6 +36,10 @@ export default function Tracker() {
   }, [load]);
 
   useEffect(() => {
+    return window.api.onTrackerSelect((id) => setPanel({ mode: 'edit', id }));
+  }, []);
+
+  useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') setPanel({ mode: 'closed' });
     };

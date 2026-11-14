@@ -2,7 +2,6 @@ import { app } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { json } from 'node:stream/consumers';
 
 const MIGRATIONS: string[] = [
     `
@@ -74,6 +73,13 @@ const MIGRATIONS: string[] = [
   `,
   `
   ALTER TABLE status_history ADD COLUMN label TEXT NOT NULL DEFAULT '';
+  `,
+  `
+  ALTER TABLE status_history ADD COLUMN user_set_date INTEGER NOT NULL DEFAULT 0;
+
+  -- Existing entries dated in the future can only have been set by you
+  UPDATE status_history SET user_set_date = 1
+  WHERE status != 'applied' AND changed_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
   `,
 ];
 

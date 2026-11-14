@@ -215,7 +215,7 @@ export function setStatusDate(historyId: unknown, date: unknown): void {
   if (!isValidDate(date)) throw new Error('Pick a valid date.');
 
   const result = getDb()
-    .prepare("UPDATE status_history SET changed_at = ? WHERE id = ? AND status != 'applied'")
+    .prepare("UPDATE status_history SET changed_at = ?, user_set_date = 1 WHERE id = ? AND status != 'applied'")
     .run(new Date(date).toISOString(), historyId);
   if (result.changes === 0) throw new Error('That timeline entry can’t be changed here.');
 }
@@ -235,7 +235,7 @@ export function addTimelineEntry(applicationId: unknown, input: unknown): void {
     if (!current) throw new Error('That application no longer exists.');
 
     getDb()
-      .prepare('INSERT INTO status_history (application_id, status, changed_at, label) VALUES (?, ?, ?, ?)')
+      .prepare('INSERT INTO status_history (application_id, status, changed_at, label, user_set_date) VALUES (?, ?, ?, ?, 1)')
       .run(applicationId, status, new Date(raw.changedAt as string).toISOString(), label);
 
     const isActive = STAGE_RANK[current.status] < STAGE_RANK.offer;
@@ -283,3 +283,38 @@ export function deleteApplication(id: string): void {
   getDb().prepare('DELETE FROM applications WHERE id = ?').run(id);
 }
 
+export interface TrackerEvent {
+  id: string;
+  kind: 'deadline' | 'round';
+  applicationId: string;
+  company: string;
+  role: string;
+  status: ApplicationStatus;
+  label: string;
+  at: string;
+}
+
+const ACTIVE = "('applied', 'oa', 'interview', 'offer')";
+
+export function getTrackerEvents(from: string, to: string): TrackerEvent[] {
+  const deadlines = getDb()
+    .prepare(
+      `SELECT 'deadline-' || id AS id, 'deadline' AS kind, id AS applicationId, company, role, status,
+              '' AS label, deadline_at AS at
+       FROM applications
+       WHERE status IN ${ACTIVE} AND deadline_at IS NOT NULL AND deadline_at >= ? AND deadline_at < ?`,
+    )
+    .all(from, to) as unknown as TrackerEvent[];
+
+  const rounds = getDb()
+    .prepare(
+      `SELECT 'round-' || h.id AS id, 'round' AS kind, a.id AS applicationId, a.company, a.role, h.status,
+              h.label, h.changed_at AS at
+       FROM status_history h JOIN applications a ON a.id = h.application_id
+       WHERE h.status IN ('oa', 'interview') AND h.user_set_date = 1 AND a.status IN ${ACTIVE}
+         AND h.changed_at >= ? AND h.changed_at < ?`,
+    )
+    .all(from, to) as unknown as TrackerEvent[];
+
+  return [...deadlines, ...rounds];
+}

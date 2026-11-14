@@ -85,45 +85,34 @@ function registerIpcHandlers() {
     await refreshTrayCount();
   });
 
+  function handleTrackerChange(channel: string, change: (...args: unknown[]) => unknown) {
+    ipcMain.handle(channel, async (_event, ...args: unknown[]) => {
+      const result = change(...args);
+      await refreshTrayCount();
+      return result;
+    });
+  }
+
+  const requireId = (id: unknown): string => {
+    if (typeof id !== 'string') throw new Error('Invalid application ID.');
+    return id;
+  };
+
   ipcMain.handle('apps:list', () => listApplications());
+  ipcMain.handle('apps:get', (_event, id: unknown) => getApplication(requireId(id)));
 
-  ipcMain.handle('apps:get', (_event, id: string) => {
-    if (typeof id !== 'string') throw new Error('Invalid application ID.');
-    return getApplication(id);
-  });
+  handleTrackerChange('apps:create', (input) => createApplication(input));
+  handleTrackerChange('apps:update', (id, input) => updateApplication(requireId(id), input));
+  handleTrackerChange('apps:set-status', (id, status) => setApplicationStatus(requireId(id), status));
+  handleTrackerChange('apps:set-status-date', (historyId, date) => setStatusDate(historyId, date));
+  handleTrackerChange('apps:add-timeline-entry', (id, input) => addTimelineEntry(id, input));
+  handleTrackerChange('apps:set-status-label', (historyId, label) => setStatusLabel(historyId, label));
+  handleTrackerChange('apps:delete-timeline-entry', (historyId) => deleteTimelineEntry(historyId));
+  handleTrackerChange('apps:delete', (id) => deleteApplication(requireId(id)));
 
-  ipcMain.handle('apps:create', (_event, input: unknown) => createApplication(input));
-
-  ipcMain.handle('apps:update', (_event, id: string, input: unknown) => {
-    if (typeof id !== 'string') throw new Error('Invalid application ID.');
-    updateApplication(id, input);
-  });
-
-  ipcMain.handle('apps:set-status', (_event, id: string, status: unknown) => {
-    if (typeof id !== 'string') throw new Error('Invalid application ID.');
-    setApplicationStatus(id, status);
-  });
-
-  ipcMain.handle('apps:set-status-date', (_event, historyId: unknown, date: unknown) => {
-    setStatusDate(historyId, date);
-  });
-  ipcMain.handle('apps:add-timeline-entry', (_event, applicationId: unknown, input: unknown) => {
-    addTimelineEntry(applicationId, input);
-  });
-
-  ipcMain.handle('apps:set-status-label', (_event, historyId: unknown, label: unknown) => {
-    setStatusLabel(historyId, label);
-  });
-
-  ipcMain.handle('apps:delete-timeline-entry', (_event, historyId: unknown) => {
-    deleteTimelineEntry(historyId);
-  });
-  ipcMain.handle('apps:delete', (_event, id: string) => {
-    if (typeof id !== 'string') throw new Error('Invalid application ID.');
-    deleteApplication(id);
-  });
-
-  ipcMain.handle('tracker:open', () => openTracker());
+  ipcMain.handle('tracker:open', (_event, applicationId: unknown) =>
+    openTracker(typeof applicationId === 'string' ? applicationId : undefined),
+  );
 
   ipcMain.handle('quick-add:close', () => hideQuickAdd());
 
