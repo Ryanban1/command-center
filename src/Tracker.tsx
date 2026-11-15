@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import {
-  APPLICATION_STATUSES,
-  STATUS_LABELS,
-  type Application,
-  type ApplicationDetail,
-  type ApplicationInput,
-  type ApplicationStatus,
-  type RepeatableStatus,
-  type StatusChange,
-  type TimelineEntryInput,
-} from './shared/types';
+import { APPLICATION_STATUSES, STATUS_LABELS, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount} from './shared/types';
 import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
 
-type Panel = { mode: 'closed' } | { mode: 'add' } | { mode: 'edit'; id: string };
+type Panel = 
+  | { mode: 'closed' } 
+  | { mode: 'add' } 
+  | { mode: 'gmail' }
+  | { mode: 'edit'; id: string };
 
 const ACTIVE_STATUSES: ApplicationStatus[] = ['applied', 'oa', 'interview', 'offer'];
 
@@ -78,6 +72,13 @@ export default function Tracker() {
         <button className="add-button" onClick={() => setPanel({ mode: 'add' })}>
           + Add application
         </button>
+        <button
+          className="gmail-button"
+          onClick={() => setPanel({ mode: 'gmail' })}
+          title="Connect Gmail accounts"
+        >
+          ✉️ Gmail
+        </button>
       </header>
 
       <FilterBar apps={apps} filter={filter} onChange={setFilter} />
@@ -122,7 +123,9 @@ export default function Tracker() {
             <button className="panel-close" onClick={closePanel} title="Close (Esc)" aria-label="Close panel">
               ×
             </button>
-            {panel.mode === 'add' ? (
+            {panel.mode === 'gmail' ? (
+              <GmailPanel />
+            ) : panel.mode === 'add' ? (
               <ApplicationForm
                 key="new"
                 apps={apps}
@@ -609,3 +612,80 @@ function isSoon(iso: string | null): boolean {
   return new Date(iso).getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
 }
 
+function GmailPanel() {
+  const [accounts, setAccounts] = useState<GoogleAccount[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    window.api.listGoogleAccounts().then(setAccounts, (err) => setError(friendlyError(err)));
+  }, []);
+  useEffect(load, [load]);
+
+  async function connect() {
+    setBusy(true);
+    setError(null);
+    try {
+      await window.api.connectGoogleAccount();
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnect(email: string) {
+    if (confirming !== email) {
+      setConfirming(email);
+      return;
+    }
+    setConfirming(null);
+    try {
+      await window.api.disconnectGoogleAccount(email);
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+  }
+
+  if (!accounts) return null;
+
+  return (
+    <div className="gmail-panel">
+      <h2>Gmail accounts</h2>
+      <p className="hint">
+        Read-only access, so Command Center can spot application emails. It can’t send, delete or change anything.
+      </p>
+
+      {accounts.length === 0 && <p className="empty-state">No accounts connected yet.</p>}
+
+      <ul className="accounts">
+        {accounts.map((a) => (
+          <li key={a.email} className={a.needsReconnect ? 'account expired' : 'account'}>
+            <div className="account-info">
+              <strong>{a.email}</strong>
+              <span>
+                {a.needsReconnect ? 'Sign-in expired, reconnect to keep checking' : `Connected ${formatDate(a.connectedAt)}`}
+              </span>
+            </div>
+            {a.needsReconnect && (
+              <button onClick={connect} disabled={busy}>
+                Reconnect
+              </button>
+            )}
+            <button className="danger" onClick={() => disconnect(a.email)} onBlur={() => setConfirming(null)}>
+              {confirming === a.email ? 'Really?' : 'Disconnect'}
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <button className="primary" onClick={connect} disabled={busy}>
+        {busy ? 'Waiting for you in the browser…' : '+ Connect a Gmail account'}
+      </button>
+      {error && <p className="error">{error}</p>}
+    </div>
+  );
+}

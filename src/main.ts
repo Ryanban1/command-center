@@ -7,20 +7,10 @@ import { clearCanvasFeed, getCanvasUrl, getPublicSettings, saveCanvasFeed } from
 import { addManualItem, deleteManualItem, setDone, updateManualItem, clearNotified } from './main/store';
 import type { DashboardData } from './shared/types';
 import { closeDb } from './main/db';
-import {
-  createApplication,
-  deleteApplication,
-  getApplication,
-  listApplications,
-  setApplicationStatus,
-  updateApplication,
-  setStatusDate,
-  addTimelineEntry,
-  deleteTimelineEntry,
-  setStatusLabel,
-} from './main/applications';
+import { createApplication, deleteApplication, getApplication, listApplications, setApplicationStatus, updateApplication, setStatusDate, addTimelineEntry, deleteTimelineEntry, setStatusLabel, } from './main/applications';
 import { openTracker } from './main/tracker';
 import { hideQuickAdd, registerQuickAddShortcut, showQuickAdd } from './main/quickAdd';
+import { connectAccount, disconnectAccount, listAccounts } from './main/google';
 
 if (started) {
   app.quit();
@@ -113,6 +103,13 @@ function registerIpcHandlers() {
   ipcMain.handle('tracker:open', (_event, applicationId: unknown) =>
     openTracker(typeof applicationId === 'string' ? applicationId : undefined),
   );
+
+  ipcMain.handle('google:list-accounts', () => listAccounts());
+  ipcMain.handle('google:connect', () => connectAccount());
+  ipcMain.handle('google:disconnect', (_event, email: unknown) => {
+    if (typeof email !== 'string') throw new Error('Invalid account.');
+    return disconnectAccount(email);
+  });
 
   ipcMain.handle('quick-add:close', () => hideQuickAdd());
 

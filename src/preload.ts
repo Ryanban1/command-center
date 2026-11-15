@@ -1,14 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type {
-  Application,
-  ApplicationDetail,
-  ApplicationInput,
-  ApplicationStatus,
-  DashboardData,
-  ManualItemInput,
-  PublicSettings,
-  TimelineEntryInput,
-} from './shared/types';
+import type { Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount} from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -52,6 +43,12 @@ const api = {
   deleteTimelineEntry: (historyId: number): Promise<void> =>
     ipcRenderer.invoke('apps:delete-timeline-entry', historyId),
   deleteApplication: (id: string): Promise<void> => ipcRenderer.invoke('apps:delete', id),
+  listGoogleAccounts: (): Promise<GoogleAccount[]> =>
+    ipcRenderer.invoke('google:list-accounts'),
+  connectGoogleAccount: (): Promise<GoogleAccount> =>
+    ipcRenderer.invoke('google:connect'),
+  disconnectGoogleAccount: (email: string): Promise<void> =>
+    ipcRenderer.invoke('google:disconnect', email),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {
     const listener = () => callback();

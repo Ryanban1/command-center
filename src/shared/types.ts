@@ -88,3 +88,9 @@ export interface DashboardItem {
   allDay: boolean;
   done: boolean;
 }
+
+export interface GoogleAccount {
+  email: string;
+  connectedAt: string;
+  needsReconnect: boolean;
+}

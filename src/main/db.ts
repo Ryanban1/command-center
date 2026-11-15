@@ -81,6 +81,12 @@ const MIGRATIONS: string[] = [
   UPDATE status_history SET user_set_date = 1
   WHERE status != 'applied' AND changed_at > strftime('%Y-%m-%dT%H:%M:%fZ', 'now');
   `,
+  `CREATE TABLE google_accounts (
+     email           TEXT PRIMARY KEY,
+     refresh_token   BLOB NOT NULL,              -- encrypted with safeStorage (Keychain)
+     connected_at    TEXT NOT NULL,
+     needs_reconnect INTEGER NOT NULL DEFAULT 0  -- 1 when Google says the sign-in expired
+   );`,
 ];
 
 let db: DatabaseSync | null = null;
