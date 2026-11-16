@@ -93,4 +93,22 @@ export interface GoogleAccount {
   email: string;
   connectedAt: string;
   needsReconnect: boolean;
+  lastSyncedAt: string | null;
+}
+
+export interface FoundEmail {
+  account: string;
+  id: string;
+  threadId: string;
+  fromName: string;
+  fromAddress: string;
+  subject: string;
+  snippet: string;
+  receivedAt: string;
+}
+
+export interface SyncResult {
+  email: string;
+  added: number;
+  error?: string;
 }

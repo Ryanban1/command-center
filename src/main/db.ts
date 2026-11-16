@@ -87,6 +87,35 @@ const MIGRATIONS: string[] = [
      connected_at    TEXT NOT NULL,
      needs_reconnect INTEGER NOT NULL DEFAULT 0  -- 1 when Google says the sign-in expired
    );`,
+  `
+  ALTER TABLE google_accounts ADD COLUMN last_synced_at TEXT; -- NULL until the first check
+
+  CREATE TABLE emails (
+    account_email TEXT NOT NULL REFERENCES google_accounts(email) ON DELETE CASCADE,
+    id            TEXT NOT NULL,   -- Gmail's message ID
+    thread_id     TEXT NOT NULL,
+    from_name     TEXT NOT NULL,
+    from_address  TEXT NOT NULL,
+    subject       TEXT NOT NULL,
+    snippet       TEXT NOT NULL,   -- Gmail's ~200-character preview
+    received_at   TEXT NOT NULL,
+    PRIMARY KEY (account_email, id)
+  );
+
+  CREATE INDEX emails_received ON emails (received_at);
+  `,
+  `
+  CREATE TABLE blocked_senders (
+    pattern    TEXT PRIMARY KEY, -- 'news@nytimes.com' (one address) or '@nytimes.com' (a whole domain)
+    created_at TEXT NOT NULL
+  );
+
+  DELETE FROM emails;                                -- throw out what the old, broader search found
+  UPDATE google_accounts SET last_synced_at = NULL;  -- so the next check searches the last 30 days again
+  `,
+  `
+  UPDATE google_accounts SET last_synced_at = NULL;
+  `,
 ];
 
 let db: DatabaseSync | null = null;

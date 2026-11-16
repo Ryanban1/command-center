@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { APPLICATION_STATUSES, STATUS_LABELS, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount} from './shared/types';
+import { APPLICATION_STATUSES, STATUS_LABELS, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type FoundEmail } from './shared/types';
 import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
@@ -612,16 +612,47 @@ function isSoon(iso: string | null): boolean {
   return new Date(iso).getTime() - Date.now() < 3 * 24 * 60 * 60 * 1000;
 }
 
+function formatChecked(iso: string | null): string {
+  if (!iso) return 'Never';
+  const date = new Date(iso);
+  const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return date.toDateString() === new Date().toDateString() ? `Today ${time}` : `${formatDate(iso)}, ${time}`;
+}
+
 function GmailPanel() {
   const [accounts, setAccounts] = useState<GoogleAccount[] | null>(null);
+  const [emails, setEmails] = useState<FoundEmail[]>([]);
+  const [blocked, setBlocked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [summary, setSummary] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(() => {
     window.api.listGoogleAccounts().then(setAccounts, (err) => setError(friendlyError(err)));
+    window.api.listFoundEmails().then(setEmails, (err) => setError(friendlyError(err)));
+    window.api.listBlockedSenders().then(setBlocked, (err) => setError(friendlyError(err)));
   }, []);
   useEffect(load, [load]);
+
+  async function checkNow(rescan = false) {
+    setChecking(true);
+    setError(null);
+    setSummary(null);
+    try {
+      const results = rescan ? await window.api.rescanGmail() : await window.api.syncGmail();
+      const added = results.reduce((total, r) => total + r.added, 0);
+      const problems = results.filter((r) => r.error).map((r) => `${r.email}: ${r.error}`);
+      setSummary(added === 0 ? 'No new emails.' : `Found ${added} new email${added === 1 ? '' : 's'}.`);
+      if (problems.length > 0) setError(problems.join('\n'));
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setChecking(false);
+    }
+  }
 
   async function connect() {
     setBusy(true);
@@ -629,6 +660,7 @@ function GmailPanel() {
     try {
       await window.api.connectGoogleAccount();
       load();
+      checkNow();
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -644,6 +676,24 @@ function GmailPanel() {
     setConfirming(null);
     try {
       await window.api.disconnectGoogleAccount(email);
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+  }
+  
+  async function hide(pattern: string) {
+    try {
+      await window.api.blockSender(pattern);
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    }
+  }
+
+  async function unhide(pattern: string) {
+    try {
+      await window.api.unblockSender(pattern);
       load();
     } catch (err) {
       setError(friendlyError(err));
@@ -667,7 +717,9 @@ function GmailPanel() {
             <div className="account-info">
               <strong>{a.email}</strong>
               <span>
-                {a.needsReconnect ? 'Sign-in expired, reconnect to keep checking' : `Connected ${formatDate(a.connectedAt)}`}
+                {a.needsReconnect
+                  ? 'Sign-in expired, reconnect to keep checking'
+                  : `Last checked: ${formatChecked(a.lastSyncedAt)}`}
               </span>
             </div>
             {a.needsReconnect && (
@@ -682,10 +734,63 @@ function GmailPanel() {
         ))}
       </ul>
 
-      <button className="primary" onClick={connect} disabled={busy}>
-        {busy ? 'Waiting for you in the browser…' : '+ Connect a Gmail account'}
-      </button>
+      <div className="gmail-actions">
+        <button className="primary" onClick={connect} disabled={busy}>
+          {busy ? 'Waiting for you in the browser…' : '+ Connect a Gmail account'}
+        </button>
+        {accounts.length > 0 && (
+          <button onClick={() => checkNow()} disabled={checking}>
+            {checking ? 'Checking…' : 'Check now'}
+          </button>
+        )}
+        {accounts.length > 0 && (
+          <button onClick={() => checkNow(true)} disabled={checking} title="Search the last 90 days again">
+            Re-scan
+          </button>
+        )}
+      </div>
+      {summary && <p className="hint">{summary}</p>}
       {error && <p className="error">{error}</p>}
+
+      {emails.length > 0 && (
+        <>
+          <h3>Found emails ({emails.length})</h3>
+          <ul className="found-emails">
+            {emails.map((e) => (
+              <li key={`${e.account}/${e.id}`} title={e.snippet}>
+                <div className="found-actions">
+                  <button onClick={() => hide(e.fromAddress)}>Hide sender</button>
+                  <button onClick={() => hide(`@${domainOf(e.fromAddress)}`)}>
+                    Hide all @{domainOf(e.fromAddress)}
+                  </button>
+                </div>
+                <div className="found-top">
+                  <span className="found-from">{e.fromName}</span>
+                  <span className="found-date">{formatDate(e.receivedAt)}</span>
+                </div>
+                <div className="found-subject">{e.subject}</div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {blocked.length > 0 && (
+        <details className="hidden-senders">
+          <summary>Hidden senders ({blocked.length})</summary>
+          <ul>
+            {blocked.map((pattern) => (
+              <li key={pattern}>
+                <span>{pattern}</span>
+                <button onClick={() => unhide(pattern)}>Unhide</button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   );
+}
+
+function domainOf(address: string): string {
+  return address.slice(address.lastIndexOf('@') + 1);
 }

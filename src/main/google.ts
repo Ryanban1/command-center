@@ -88,9 +88,6 @@ export async function gmailFetch<T>(email: string, path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-/* ---------- Signing in ---------- */
-
-/** A small page shown in your browser after signing in. */
 function resultPage(message: string): string {
   return `<!doctype html><meta charset="utf-8"><title>Command Center</title>
 <body style="font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#333">
@@ -198,7 +195,7 @@ export async function connectAccount(): Promise<GoogleAccount> {
       .run(email, safeStorage.encryptString(tokens.refresh_token), now);
     accessTokens.set(email, { token: tokens.access_token, expiresAt: Date.now() + tokens.expires_in * 1000 });
 
-    return { email, connectedAt: now, needsReconnect: false };
+    return listAccounts().find((a) => a.email === email) as GoogleAccount;
   } finally {
     signInInProgress = false;
   }
@@ -206,9 +203,17 @@ export async function connectAccount(): Promise<GoogleAccount> {
 
 export function listAccounts(): GoogleAccount[] {
   const rows = getDb()
-    .prepare('SELECT email, connected_at AS connectedAt, needs_reconnect FROM google_accounts ORDER BY email')
-    .all() as { email: string; connectedAt: string; needs_reconnect: number }[];
-  return rows.map((r) => ({ email: r.email, connectedAt: r.connectedAt, needsReconnect: r.needs_reconnect === 1 }));
+    .prepare(
+      `SELECT email, connected_at AS connectedAt, needs_reconnect, last_synced_at AS lastSyncedAt
+       FROM google_accounts ORDER BY email`,
+    )
+    .all() as { email: string; connectedAt: string; needs_reconnect: number; lastSyncedAt: string | null }[];
+  return rows.map((r) => ({
+    email: r.email,
+    connectedAt: r.connectedAt,
+    needsReconnect: r.needs_reconnect === 1,
+    lastSyncedAt: r.lastSyncedAt,
+  }));
 }
 
 export async function disconnectAccount(email: string): Promise<void> {
