@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { APPLICATION_STATUSES, STATUS_LABELS, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type FoundEmail } from './shared/types';
+import { APPLICATION_STATUSES, EMAIL_KINDS, EMAIL_KIND_LABELS, STATUS_LABELS, type Suggestion, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type ClassifiedEmail } from './shared/types';
 import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
@@ -621,7 +621,7 @@ function formatChecked(iso: string | null): string {
 
 function GmailPanel() {
   const [accounts, setAccounts] = useState<GoogleAccount[] | null>(null);
-  const [emails, setEmails] = useState<FoundEmail[]>([]);
+  const [emails, setEmails] = useState<ClassifiedEmail[]>([]);
   const [blocked, setBlocked] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
@@ -755,6 +755,7 @@ function GmailPanel() {
       {emails.length > 0 && (
         <>
           <h3>Found emails ({emails.length})</h3>
+          <p className="hint">{kindCounts(emails)}</p>
           <ul className="found-emails">
             {emails.map((e) => (
               <li key={`${e.account}/${e.id}`} title={e.snippet}>
@@ -769,6 +770,17 @@ function GmailPanel() {
                   <span className="found-date">{formatDate(e.receivedAt)}</span>
                 </div>
                 <div className="found-subject">{e.subject}</div>
+                <div className="found-verdict">
+                  <span className={`kind kind-${e.kind}`} title={e.rule ?? 'No rule matched'}>
+                    {EMAIL_KIND_LABELS[e.kind]}
+                  </span>
+                  {e.company && (
+                    <span className={e.applicationId ? 'found-company' : 'found-company guess'}>
+                      {e.applicationId ? e.company : `${e.company}?`}
+                    </span>
+                  )}
+                  {e.suggestion && <span className="found-suggestion">→ {describeSuggestion(e.suggestion)}</span>}
+                </div>
               </li>
             ))}
           </ul>
@@ -789,6 +801,19 @@ function GmailPanel() {
       )}
     </div>
   );
+}
+
+function kindCounts(emails: ClassifiedEmail[]): string {
+  return EMAIL_KINDS.map((kind) => [kind, emails.filter((e) => e.kind === kind).length] as const)
+    .filter(([, count]) => count > 0)
+    .map(([kind, count]) => `${count} ${EMAIL_KIND_LABELS[kind]}`)
+    .join(' · ');
+}
+
+function describeSuggestion(suggestion: Suggestion): string {
+  return suggestion.type === 'create'
+    ? 'add this application'
+    : `move to ${STATUS_LABELS[suggestion.status]}`;
 }
 
 function domainOf(address: string): string {

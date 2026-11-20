@@ -885,3 +885,41 @@ footer {
   padding: 3px 0;
   font-size: 12px;
 }
+
+.found-verdict {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 11px;
+}
+
+.kind {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 500;
+  color: var(--status-color);
+  background: color-mix(in srgb, var(--status-color) 14%, transparent);
+}
+
+/* Same colors as the matching application statuses */
+.kind-confirmation { --status-color: #0a84ff; }
+.kind-oa { --status-color: #bf5af2; }
+.kind-interview { --status-color: #ff9f0a; }
+.kind-offer { --status-color: #30d158; }
+.kind-rejection { --status-color: #8e8e93; }
+.kind-other { --status-color: #c7c7cc; }
+
+.found-company {
+  font-weight: 500;
+}
+
+.found-company.guess {
+  font-style: italic;
+  color: var(--muted);
+}
+
+.found-suggestion {
+  color: var(--accent);
+}

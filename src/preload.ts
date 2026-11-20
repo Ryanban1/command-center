@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, FoundEmail, SyncResult } from './shared/types';
+import type { Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, ClassifiedEmail, SyncResult } from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -51,7 +51,7 @@ const api = {
     ipcRenderer.invoke('google:disconnect', email),
   syncGmail: (): Promise<SyncResult[]> => ipcRenderer.invoke('google:sync'),
   rescanGmail: (): Promise<SyncResult[]> => ipcRenderer.invoke('google:rescan'),
-  listFoundEmails: (): Promise<FoundEmail[]> => ipcRenderer.invoke('google:list-emails'),
+  listFoundEmails: (): Promise<ClassifiedEmail[]> => ipcRenderer.invoke('google:list-emails'),
   listBlockedSenders: (): Promise<string[]> => ipcRenderer.invoke('google:list-blocked'),
   blockSender: (pattern: string): Promise<void> => ipcRenderer.invoke('google:block-sender', pattern),
   unblockSender: (pattern: string): Promise<void> => ipcRenderer.invoke('google:unblock-sender', pattern),

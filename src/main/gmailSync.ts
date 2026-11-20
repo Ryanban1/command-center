@@ -1,7 +1,9 @@
 import { powerMonitor } from 'electron';
-import type { FoundEmail, SyncResult } from '../shared/types';
+import type { ClassifiedEmail, FoundEmail, SyncResult } from '../shared/types';
 import { getDb, transaction } from './db';
 import { gmailFetch, listAccounts, NeedsReconnectError } from './google';
+import { listApplications } from './applications';
+import { classifyEmail } from './classify';
 
 const FIRST_SYNC_DAYS = 60;
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
@@ -273,6 +275,11 @@ export function listFoundEmails(limit = 50): FoundEmail[] {
        FROM emails ORDER BY received_at DESC LIMIT ?`,
     )
     .all(limit) as unknown as FoundEmail[];
+}
+
+export function listClassifiedEmails(): ClassifiedEmail[] {
+  const apps = listApplications();
+  return listFoundEmails().map((email) => classifyEmail(email, apps));
 }
 
 export function startEmailSync(): void {

@@ -57,6 +57,15 @@ export interface Application extends ApplicationInput {
   updatedAt: string;
 }
 
+export const STAGE_RANK: Record<ApplicationStatus, number> = {
+  applied: 0,
+  oa: 1,
+  interview: 2,
+  offer: 3,
+  rejected: 4,
+  withdrawn: 4,
+};
+
 export const REPEATABLE_STATUSES = ['oa', 'interview'] as const satisfies readonly ApplicationStatus[];
 export type RepeatableStatus = (typeof REPEATABLE_STATUSES)[number];
 
@@ -111,4 +120,28 @@ export interface SyncResult {
   email: string;
   added: number;
   error?: string;
+}
+
+export const EMAIL_KINDS = ['confirmation', 'oa', 'interview', 'offer', 'rejection', 'other'] as const;
+export type EmailKind = (typeof EMAIL_KINDS)[number];
+
+export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
+  confirmation: 'Applied',
+  oa: 'OA',
+  interview: 'Interview',
+  offer: 'Offer',
+  rejection: 'Rejected',
+  other: 'Other',
+};
+
+export type Suggestion =
+  | { type: 'create'; company: string; appliedAt: string }
+  | { type: 'status'; applicationId: string; status: ApplicationStatus };
+
+export interface ClassifiedEmail extends FoundEmail {
+  kind: EmailKind;
+  rule: string | null;
+  applicationId: string | null;
+  company: string | null;
+  suggestion: Suggestion | null;
 }
