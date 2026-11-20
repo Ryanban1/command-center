@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { APPLICATION_STATUSES, EMAIL_KINDS, EMAIL_KIND_LABELS, STATUS_LABELS, type Suggestion, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type ClassifiedEmail } from './shared/types';
+import { APPLICATION_STATUSES, EMAIL_KINDS, EMAIL_KIND_LABELS, STATUS_LABELS, type AiStatus, type Suggestion, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type ClassifiedEmail } from './shared/types';
 import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
@@ -623,6 +623,8 @@ function GmailPanel() {
   const [accounts, setAccounts] = useState<GoogleAccount[] | null>(null);
   const [emails, setEmails] = useState<ClassifiedEmail[]>([]);
   const [blocked, setBlocked] = useState<string[]>([]);
+  const [aiStatus, setAiStatus] = useState<AiStatus | null>(null);
+  const [aiReading, setAiReading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
@@ -633,7 +635,22 @@ function GmailPanel() {
     window.api.listGoogleAccounts().then(setAccounts, (err) => setError(friendlyError(err)));
     window.api.listFoundEmails().then(setEmails, (err) => setError(friendlyError(err)));
     window.api.listBlockedSenders().then(setBlocked, (err) => setError(friendlyError(err)));
+    window.api.getAiStatus().then(setAiStatus, () => setAiStatus({ state: 'not-running' }));
   }, []);
+
+  async function readWithAi() {
+    setAiReading(true);
+    try {
+      const read = await window.api.runAi();
+      if (read > 0) setSummary(`The AI read ${read} email${read === 1 ? '' : 's'} the rules couldn’t.`);
+      load();
+    } catch (err) {
+      setError(friendlyError(err));
+    } finally {
+      setAiReading(false);
+    }
+  }
+
   useEffect(load, [load]);
 
   async function checkNow(rescan = false) {
@@ -647,6 +664,7 @@ function GmailPanel() {
       setSummary(added === 0 ? 'No new emails.' : `Found ${added} new email${added === 1 ? '' : 's'}.`);
       if (problems.length > 0) setError(problems.join('\n'));
       load();
+      readWithAi();
     } catch (err) {
       setError(friendlyError(err));
     } finally {
@@ -750,6 +768,9 @@ function GmailPanel() {
         )}
       </div>
       {summary && <p className="hint">{summary}</p>}
+      {aiStatus && (
+        <AiStatusLine status={aiStatus} reading={aiReading} onRecheck={load} onRun={readWithAi} />
+      )}
       {error && <p className="error">{error}</p>}
 
       {emails.length > 0 && (
@@ -773,6 +794,7 @@ function GmailPanel() {
                 <div className="found-verdict">
                   <span className={`kind kind-${e.kind}`} title={e.rule ?? 'No rule matched'}>
                     {EMAIL_KIND_LABELS[e.kind]}
+                    {e.rule?.startsWith('ai') && ' · AI'}
                   </span>
                   {e.company && (
                     <span className={e.applicationId ? 'found-company' : 'found-company guess'}>
@@ -800,6 +822,30 @@ function GmailPanel() {
         </details>
       )}
     </div>
+  );
+}
+
+function AiStatusLine(props: { status: AiStatus; reading: boolean; onRecheck: () => void; onRun: () => void }) {
+  const { status, reading } = props;
+  if (status.state === 'ready') {
+    return (
+      <p className="ai-status">
+        🤖 Local AI ({status.model}) reads emails the rules can’t.{' '}
+        {reading ? <em>Reading…</em> : <button onClick={props.onRun}>Read now</button>}
+      </p>
+    );
+  }
+  return (
+    <p className="ai-status off">
+      {status.state === 'not-running' ? (
+        <>Local AI is off. Install Ollama from ollama.com and open it, so it can read emails the rules can’t.</>
+      ) : (
+        <>
+          Almost ready: run <code>ollama pull {status.model}</code> in Terminal to download the model.
+        </>
+      )}{' '}
+      <button onClick={props.onRecheck}>Check again</button>
+    </p>
   );
 }
 

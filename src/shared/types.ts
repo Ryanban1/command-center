@@ -145,3 +145,14 @@ export interface ClassifiedEmail extends FoundEmail {
   company: string | null;
   suggestion: Suggestion | null;
 }
+
+export interface AiVerdict {
+  kind: Exclude<EmailKind, 'other'> | 'unrelated';
+  company: string | null;
+  model: string;
+}
+
+export type AiStatus =
+  | { state: 'ready'; model: string }
+  | { state: 'not-running' }
+  | { state: 'model-missing'; model: string };

@@ -116,6 +116,18 @@ const MIGRATIONS: string[] = [
   `
   UPDATE google_accounts SET last_synced_at = NULL;
   `,
+  `
+  CREATE TABLE email_ai (
+    account_email TEXT NOT NULL,
+    id            TEXT NOT NULL,
+    model         TEXT NOT NULL,  -- which model answered, e.g. 'qwen3.5:9b'
+    kind          TEXT NOT NULL,  -- an email kind, or 'unrelated'
+    company       TEXT,           -- NULL if the model couldn't tell
+    created_at    TEXT NOT NULL,
+    PRIMARY KEY (account_email, id),
+    FOREIGN KEY (account_email, id) REFERENCES emails (account_email, id) ON DELETE CASCADE
+  );
+  `,
 ];
 
 let db: DatabaseSync | null = null;

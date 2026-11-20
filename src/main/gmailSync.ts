@@ -4,6 +4,7 @@ import { getDb, transaction } from './db';
 import { gmailFetch, listAccounts, NeedsReconnectError } from './google';
 import { listApplications } from './applications';
 import { classifyEmail } from './classify';
+import { getVerdicts, runAi } from './ai';
 
 const FIRST_SYNC_DAYS = 60;
 const OVERLAP_MS = 24 * 60 * 60 * 1000;
@@ -164,7 +165,7 @@ export function toFoundEmail(account: string, message: GmailMessage): FoundEmail
 }
 
 export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = new Array(items.length);
+  const results: R[] = Array.from({ length: items.length });
   let next = 0;
   async function worker() {
     while (next < items.length) {
@@ -279,12 +280,18 @@ export function listFoundEmails(limit = 50): FoundEmail[] {
 
 export function listClassifiedEmails(): ClassifiedEmail[] {
   const apps = listApplications();
-  return listFoundEmails().map((email) => classifyEmail(email, apps));
+  const verdicts = getVerdicts();
+  return listFoundEmails().map((email) => classifyEmail(email, apps, verdicts.get(`${email.account}/${email.id}`)));
 }
 
+export function runAiOnFoundEmails(): Promise<number> {
+  return runAi(listFoundEmails(), listApplications());
+}
 export function startEmailSync(): void {
   const run = () => {
-    syncAllAccounts().catch((err) => console.error('Email check failed:', err));
+    syncAllAccounts()
+      .then(() => runAiOnFoundEmails())
+      .catch((err) => console.error('Email check failed:', err));
   };
   setTimeout(run, 10_000);
   setInterval(run, SYNC_EVERY_MS);

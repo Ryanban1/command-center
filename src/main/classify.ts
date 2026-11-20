@@ -1,5 +1,6 @@
 import {
   STAGE_RANK,
+  type AiVerdict,
   type Application,
   type ApplicationStatus,
   type ClassifiedEmail,
@@ -83,8 +84,15 @@ function searchableText(email: FoundEmail): string {
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function matchApplication(email: FoundEmail, apps: Application[]): Application | null {
-  const text = searchableText(email);
-  const received = new Date(email.receivedAt).getTime();
+  return findApplication(searchableText(email), email.receivedAt, apps);
+}
+
+export function matchCompanyName(name: string, receivedAt: string, apps: Application[]): Application | null {
+  return findApplication(` ${normalizeCompany(name)} `, receivedAt, apps);
+}
+
+function findApplication(text: string, receivedAt: string, apps: Application[]): Application | null {
+  const received = new Date(receivedAt).getTime();
   const candidates = apps.filter((app) => {
     const name = normalizeCompany(app.company);
     if (!name) return false;
@@ -155,10 +163,24 @@ export function suggest(email: FoundEmail, kind: EmailKind, app: Application | n
   return { type: 'status', applicationId: app.id, status };
 }
 
-export function classifyEmail(email: FoundEmail, apps: Application[]): ClassifiedEmail {
-  const { kind, rule } = classifyKind(email);
-  const app = kind === 'other' ? null : matchApplication(email, apps);
-  const guess = app ? null : guessCompanyFromEmail(email);
+export function classifyEmail(email: FoundEmail, apps: Application[], ai?: AiVerdict): ClassifiedEmail {
+  let { kind, rule } = classifyKind(email);
+  if (kind === 'other' && ai) {
+    if (ai.kind === 'unrelated') {
+      rule = `ai (${ai.model}): not about an application`;
+    } else {
+      kind = ai.kind;
+      rule = `ai (${ai.model})`;
+    }
+  }
+
+  let app: Application | null = null;
+  let guess: string | null = null;
+  if (kind !== 'other') {
+    app = matchApplication(email, apps) ?? (ai?.company ? matchCompanyName(ai.company, email.receivedAt, apps) : null);
+    guess = app ? null : (guessCompanyFromEmail(email) ?? ai?.company ?? null);
+  }
+
   return {
     ...email,
     kind,
@@ -167,4 +189,8 @@ export function classifyEmail(email: FoundEmail, apps: Application[]): Classifie
     company: app?.company ?? guess,
     suggestion: kind === 'other' ? null : suggest(email, kind, app, guess),
   };
+}
+
+export function needsAi(classified: ClassifiedEmail): boolean {
+  return classified.kind === 'other' || classified.company === null;
 }
