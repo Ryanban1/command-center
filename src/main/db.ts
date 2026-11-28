@@ -128,6 +128,16 @@ const MIGRATIONS: string[] = [
     FOREIGN KEY (account_email, id) REFERENCES emails (account_email, id) ON DELETE CASCADE
   );
   `,
+  `
+  CREATE TABLE email_decisions (
+    account_email TEXT NOT NULL,
+    id            TEXT NOT NULL,
+    decision      TEXT NOT NULL CHECK (decision IN ('accepted', 'dismissed')),
+    decided_at    TEXT NOT NULL,
+    PRIMARY KEY (account_email, id),
+    FOREIGN KEY (account_email, id) REFERENCES emails (account_email, id) ON DELETE CASCADE
+  );
+  `,
 ];
 
 let db: DatabaseSync | null = null;

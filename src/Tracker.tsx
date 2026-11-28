@@ -8,7 +8,8 @@ type Panel =
   | { mode: 'closed' } 
   | { mode: 'add' } 
   | { mode: 'gmail' }
-  | { mode: 'edit'; id: string };
+  | { mode: 'edit'; id: string }
+  | { mode: 'suggestions' };
 
 const ACTIVE_STATUSES: ApplicationStatus[] = ['applied', 'oa', 'interview', 'offer'];
 
@@ -18,9 +19,12 @@ export default function Tracker() {
   const [filter, setFilter] = useState<Filter>('active');
   const [panel, setPanel] = useState<Panel>({ mode: 'closed' });
   const [error, setError] = useState('');
+  const [suggestions, setSuggestions] = useState<ClassifiedEmail[]>([]);
 
   const load = useCallback(async () => {
-    setApps(await window.api.listApplications());
+    const [list, open] = await Promise.all([window.api.listApplications(), window.api.listSuggestions()]);
+    setApps(list);
+    setSuggestions(open);
   }, []);
 
   useEffect(() => {
@@ -72,6 +76,15 @@ export default function Tracker() {
         <button className="add-button" onClick={() => setPanel({ mode: 'add' })}>
           + Add application
         </button>
+                {suggestions.length > 0 && (
+          <button
+            className="suggestions-button"
+            onClick={() => setPanel({ mode: 'suggestions' })}
+            title="Updates found in your email"
+          >
+            📬 {suggestions.length}
+          </button>
+        )}
         <button
           className="gmail-button"
           onClick={() => setPanel({ mode: 'gmail' })}
@@ -123,7 +136,14 @@ export default function Tracker() {
             <button className="panel-close" onClick={closePanel} title="Close (Esc)" aria-label="Close panel">
               ×
             </button>
-            {panel.mode === 'gmail' ? (
+            {panel.mode === 'suggestions' ? (
+              <SuggestionsPanel
+                suggestions={suggestions}
+                apps={apps}
+                onChanged={load}
+                onOpenApp={(id) => setPanel({ mode: 'edit', id })}
+              />
+            ) : panel.mode === 'gmail' ? (
               <GmailPanel />
             ) : panel.mode === 'add' ? (
               <ApplicationForm
@@ -617,6 +637,113 @@ function formatChecked(iso: string | null): string {
   const date = new Date(iso);
   const time = date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
   return date.toDateString() === new Date().toDateString() ? `Today ${time}` : `${formatDate(iso)}, ${time}`;
+}
+
+function SuggestionsPanel(props: {
+  suggestions: ClassifiedEmail[];
+  apps: Application[];
+  onChanged: () => void;
+  onOpenApp: (id: string) => void;
+}) {
+  return (
+    <div className="suggestions-panel">
+      <h2>From your email</h2>
+      {props.suggestions.length === 0 ? (
+        <p className="empty-state">All caught up. New suggestions show up here after each email check.</p>
+      ) : (
+        <ul className="suggestions">
+          {props.suggestions.map((email) => (
+            <SuggestionCard
+              key={`${email.account}/${email.id}`}
+              email={email}
+              apps={props.apps}
+              onDone={props.onChanged}
+              onOpenApp={props.onOpenApp}
+            />
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function SuggestionCard(props: {
+  email: ClassifiedEmail;
+  apps: Application[];
+  onDone: () => void;
+  onOpenApp: (id: string) => void;
+}) {
+  const { email } = props;
+  const suggestion = email.suggestion!;
+  const isCreate = suggestion.type === 'create';
+  const [company, setCompany] = useState(isCreate ? suggestion.company : '');
+  const [role, setRole] = useState(isCreate ? suggestion.role : '');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const app = suggestion.type === 'status' ? props.apps.find((a) => a.id === suggestion.applicationId) : undefined;
+  const canAccept = !busy && (!isCreate || (company.trim() !== '' && role.trim() !== ''));
+
+  async function decide(accept: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      if (accept) {
+        await window.api.acceptSuggestion(email.account, email.id, isCreate ? { company, role } : undefined);
+      } else {
+        await window.api.dismissSuggestion(email.account, email.id);
+      }
+      props.onDone();
+    } catch (err) {
+      setError(friendlyError(err));
+      setBusy(false);
+    }
+  }
+
+  return (
+    <li className="suggestion">
+      <div className="suggestion-meta">
+        <span className={`kind kind-${email.kind}`} title={email.rule ?? undefined}>
+          {EMAIL_KIND_LABELS[email.kind]}
+          {email.rule?.startsWith('ai') && ' · AI'}
+        </span>
+        <span>{formatDate(email.receivedAt)}</span>
+        <button className="inline-link" onClick={() => window.api.openEmail(email.account, email.threadId)}>
+          View email
+        </button>
+      </div>
+      <div className="suggestion-subject" title={email.snippet}>
+        {email.subject}
+      </div>
+      <div className="suggestion-from">{email.fromName}</div>
+
+      {suggestion.type === 'status' ? (
+        <p className="suggestion-change">
+          Move{' '}
+          <button className="inline-link" onClick={() => props.onOpenApp(suggestion.applicationId)}>
+            {app ? `${app.company} · ${app.role}` : 'this application'}
+          </button>{' '}
+          {app && <>from {STATUS_LABELS[app.status]} </>}to <strong>{STATUS_LABELS[suggestion.status]}</strong>
+        </p>
+      ) : (
+        <div className="suggestion-create">
+          <p className="suggestion-change">Add a new application, applied {formatDate(suggestion.appliedAt)}:</p>
+          <input value={company} onChange={(e) => setCompany(e.target.value)} placeholder="Company" />
+          <input value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role (e.g. Hardware Intern)" />
+        </div>
+      )}
+
+      <div className="suggestion-actions">
+        <button className="primary" onClick={() => decide(true)} disabled={!canAccept}>
+          {isCreate ? 'Add' : 'Accept'}
+        </button>
+        <button onClick={() => decide(false)} disabled={busy}>
+          Dismiss
+        </button>
+      </div>
+      {error && <p className="error">{error}</p>}
+    </li>
+  );
 }
 
 function GmailPanel() {

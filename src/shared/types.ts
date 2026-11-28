@@ -135,7 +135,7 @@ export const EMAIL_KIND_LABELS: Record<EmailKind, string> = {
 };
 
 export type Suggestion =
-  | { type: 'create'; company: string; appliedAt: string }
+  | { type: 'create'; company: string; role: string; appliedAt: string }
   | { type: 'status'; applicationId: string; status: ApplicationStatus };
 
 export interface ClassifiedEmail extends FoundEmail {
@@ -156,3 +156,8 @@ export type AiStatus =
   | { state: 'ready'; model: string }
   | { state: 'not-running' }
   | { state: 'model-missing'; model: string };
+
+export interface SuggestionEdits {
+  company?: string;
+  role?: string;
+}

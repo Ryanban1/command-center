@@ -122,6 +122,17 @@ const COMPANY_PATTERNS = [
   new RegExp(String.raw`(?:[Aa]pplying|[Aa]pplication|[Ii]nterest) (?:to|at|with|in) ${COMPANY_NAME}`),
 ];
 
+const ROLE_PATTERN =
+  /((?:[A-Z0-9(][\w/&+'()-]* ){0,6}(?:Intern|Internship|Co-op|Engineer|Developer|Analyst|Scientist|Researcher|Technician)s?)\b/;
+
+export function guessRoleFromEmail(email: FoundEmail): string {
+  for (const text of [email.subject, email.snippet]) {
+    const role = text.match(ROLE_PATTERN)?.[1]?.trim();
+    if (role) return role.slice(0, 120);
+  }
+  return '';
+}
+
 export function guessCompanyFromEmail(email: FoundEmail): string | null {
   const text = `${email.subject}\n${email.snippet}`.replace(/[\u2018\u2019]/g, "'");
   for (const pattern of COMPANY_PATTERNS) {
@@ -151,7 +162,9 @@ const KIND_TO_STATUS: Partial<Record<EmailKind, ApplicationStatus>> = {
 
 export function suggest(email: FoundEmail, kind: EmailKind, app: Application | null, guess: string | null): Suggestion | null {
   if (!app) {
-    return kind === 'confirmation' && guess ? { type: 'create', company: guess, appliedAt: email.receivedAt } : null;
+     return kind === 'confirmation' && guess
+      ? { type: 'create', company: guess, role: guessRoleFromEmail(email), appliedAt: email.receivedAt }
+      : null;
   }
 
   const status = KIND_TO_STATUS[kind];

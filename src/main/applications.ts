@@ -194,9 +194,11 @@ export function updateApplication(id: string, input: unknown): void {
   });
 }
 
-export function setApplicationStatus(id: string, status: unknown): void {
+export function setApplicationStatus(id: string, status: unknown, at?: unknown): void {
   if (!isStatus(status)) throw new Error('Pick a valid status.');
+  if (at !== undefined && !isValidDate(at)) throw new Error('Pick a valid date.');
   const now = new Date().toISOString();
+  const changedAt = at === undefined ? now : new Date(at as string).toISOString();
 
   transaction(() => {
     const current = getDb().prepare('SELECT status FROM applications WHERE id = ?').get(id) as
@@ -206,7 +208,7 @@ export function setApplicationStatus(id: string, status: unknown): void {
     if (current.status === status) return;
 
     getDb().prepare('UPDATE applications SET status = ?, updated_at = ? WHERE id = ?').run(status, now, id);
-    moveTimeline(id, current.status, status, now);
+    moveTimeline(id, current.status, status, changedAt);
   });
 }
 

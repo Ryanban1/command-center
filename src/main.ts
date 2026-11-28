@@ -13,6 +13,7 @@ import { hideQuickAdd, registerQuickAddShortcut, showQuickAdd } from './main/qui
 import { connectAccount, disconnectAccount, listAccounts } from './main/google';
 import { blockSender, listBlockedSenders, listClassifiedEmails, startEmailSync, syncAllAccounts, unblockSender, rescanAllAccounts, runAiOnFoundEmails } from './main/gmailSync';
 import { getAiStatus } from './main/ai';
+import { acceptSuggestion, dismissSuggestion, listSuggestions } from './main/suggestions';
 
 if (started) {
   app.quit();
@@ -101,6 +102,9 @@ function registerIpcHandlers() {
   handleTrackerChange('apps:set-status-label', (historyId, label) => setStatusLabel(historyId, label));
   handleTrackerChange('apps:delete-timeline-entry', (historyId) => deleteTimelineEntry(historyId));
   handleTrackerChange('apps:delete', (id) => deleteApplication(requireId(id)));
+  ipcMain.handle('suggestions:list', () => listSuggestions());
+  handleTrackerChange('suggestions:accept', (account, id, edits) => acceptSuggestion(account, id, edits));
+  ipcMain.handle('suggestions:dismiss', (_event, account: unknown, id: unknown) => dismissSuggestion(account, id));
 
   ipcMain.handle('tracker:open', (_event, applicationId: unknown) =>
     openTracker(typeof applicationId === 'string' ? applicationId : undefined),
@@ -122,7 +126,14 @@ function registerIpcHandlers() {
   ipcMain.handle('google:unblock-sender', (_event, pattern: unknown) => unblockSender(pattern));
 
   ipcMain.handle('quick-add:close', () => hideQuickAdd());
-
+  
+  ipcMain.handle('links:open-email', (_event, account: unknown, threadId: unknown) => {
+    const connected = listAccounts().some((a) => a.email === account);
+    if (!connected || typeof account !== 'string' || typeof threadId !== 'string' || !/^[0-9a-f]+$/i.test(threadId)) {
+      return;
+    }
+    return shell.openExternal(`https://mail.google.com/mail/u/?authuser=${encodeURIComponent(account)}#all/${threadId}`);
+  });
   ipcMain.handle('links:open-job', (_event, url: string) => {
     if (typeof url === 'string' && /^https?:\/\//.test(url)) {
       return shell.openExternal(url);

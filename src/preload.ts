@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AiStatus, Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, ClassifiedEmail, SyncResult } from './shared/types';
+import type { AiStatus, Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, ClassifiedEmail, SyncResult, SuggestionEdits } from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -57,6 +57,13 @@ const api = {
   listBlockedSenders: (): Promise<string[]> => ipcRenderer.invoke('google:list-blocked'),
   blockSender: (pattern: string): Promise<void> => ipcRenderer.invoke('google:block-sender', pattern),
   unblockSender: (pattern: string): Promise<void> => ipcRenderer.invoke('google:unblock-sender', pattern),
+  listSuggestions: (): Promise<ClassifiedEmail[]> => ipcRenderer.invoke('suggestions:list'),
+  acceptSuggestion: (account: string, id: string, edits?: SuggestionEdits): Promise<string> =>
+    ipcRenderer.invoke('suggestions:accept', account, id, edits),
+  dismissSuggestion: (account: string, id: string): Promise<void> =>
+    ipcRenderer.invoke('suggestions:dismiss', account, id),
+  openEmail: (account: string, threadId: string): Promise<void> =>
+    ipcRenderer.invoke('links:open-email', account, threadId),
   openCanvasLink: (url: string): Promise<void> => ipcRenderer.invoke('links:open-canvas', url),
   onPopoverShown: (callback: () => void): (() => void) => {
     const listener = () => callback();
