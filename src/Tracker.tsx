@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { APPLICATION_STATUSES, EMAIL_KINDS, EMAIL_KIND_LABELS, STATUS_LABELS, type AiStatus, type Suggestion, type Application, type ApplicationDetail, type ApplicationInput, type ApplicationStatus, type RepeatableStatus, type StatusChange, type TimelineEntryInput, type GoogleAccount, type ClassifiedEmail } from './shared/types';
 import { findDuplicate, formatDate, friendlyError, toDateInput, toTimeInput } from './ui-helpers';
+import StatsView from './Stats';
 
 type Filter = 'active' | 'all' | ApplicationStatus;
 
@@ -20,6 +21,7 @@ export default function Tracker() {
   const [panel, setPanel] = useState<Panel>({ mode: 'closed' });
   const [error, setError] = useState('');
   const [suggestions, setSuggestions] = useState<ClassifiedEmail[]>([]);
+  const [view, setView] = useState<'list' | 'stats'>('list');
 
   const load = useCallback(async () => {
     const [list, open] = await Promise.all([window.api.listApplications(), window.api.listSuggestions()]);
@@ -66,13 +68,31 @@ export default function Tracker() {
     <main className="tracker">
       <header>
         <h1>Applications</h1>
-        <input
-          className="search"
-          type="search"
-          placeholder="Search company, role, notes…"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+        <div className="view-switch" role="tablist">
+          <button
+            role="tab"
+            aria-selected={view === 'list'}
+            onClick={() => setView('list')}
+          >
+            List
+          </button>
+          <button
+            role="tab"
+            aria-selected={view === 'stats'}
+            onClick={() => setView('stats')}
+          >
+            Stats
+          </button>
+        </div>
+        {view === 'list' && (
+          <input
+            className="search"
+            type="search"
+            placeholder="Search company, role, notes…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        )}
         <button className="add-button" onClick={() => setPanel({ mode: 'add' })}>
           + Add application
         </button>
@@ -99,6 +119,11 @@ export default function Tracker() {
       {error && <p className="error">{error}</p>}
 
       <div className="tracker-body">
+        {view === 'stats' ? (
+          <div className="table-wrap stats-wrap">
+            <StatsView apps={apps} />
+          </div>
+        ) : (
         <div className="table-wrap">
           {visible.length === 0 ? (
             <p className="empty-state">
@@ -130,6 +155,7 @@ export default function Tracker() {
             </table>
           )}
         </div>
+        )}
 
         {panel.mode !== 'closed' && (
           <aside className="panel">

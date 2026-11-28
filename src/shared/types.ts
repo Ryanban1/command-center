@@ -161,3 +161,33 @@ export interface SuggestionEdits {
   company?: string;
   role?: string;
 }
+
+export interface FlowNode {
+  id: string;
+  label: string;
+  column: number;
+  value: number;
+  kind: 'stage' | 'rejected' | 'withdrawn' | 'waiting';
+  status?: ApplicationStatus;
+}
+
+export interface FlowLink {
+  source: string;
+  target: string;
+  value: number;
+}
+
+export interface Stats {
+  total: number;
+  active: number;
+  responseRate: number | null;
+  interviewRate: number | null;
+  offers: number;
+  medianDaysToResponse: number | null;
+  medianDaysToInterview: number | null;
+  appliedLast7Days: number;
+  appliedLast30Days: number;
+  noReplyOver30Days: number;
+  nodes: FlowNode[];
+  links: FlowLink[];
+}

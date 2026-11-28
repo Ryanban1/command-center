@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AiStatus, Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, ClassifiedEmail, SyncResult, SuggestionEdits } from './shared/types';
+import type { AiStatus, Application, ApplicationDetail, ApplicationInput, ApplicationStatus, DashboardData, ManualItemInput, PublicSettings, TimelineEntryInput, GoogleAccount, ClassifiedEmail, SyncResult, SuggestionEdits, Stats } from './shared/types';
 
 const api = {
   getAppVersion: (): Promise<string> => ipcRenderer.invoke('app:get-version'),
@@ -70,6 +70,7 @@ const api = {
     ipcRenderer.on('popover:shown', listener);
     return () => ipcRenderer.removeListener('popover:shown', listener);
   },
+  getStats: (): Promise<Stats> => ipcRenderer.invoke('stats:get'),
 };
 
 contextBridge.exposeInMainWorld('api', api);

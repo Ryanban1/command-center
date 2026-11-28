@@ -14,6 +14,7 @@ import { connectAccount, disconnectAccount, listAccounts } from './main/google';
 import { blockSender, listBlockedSenders, listClassifiedEmails, startEmailSync, syncAllAccounts, unblockSender, rescanAllAccounts, runAiOnFoundEmails } from './main/gmailSync';
 import { getAiStatus } from './main/ai';
 import { acceptSuggestion, dismissSuggestion, listSuggestions } from './main/suggestions';
+import { getStats } from './main/stats';
 
 if (started) {
   app.quit();
@@ -92,6 +93,7 @@ function registerIpcHandlers() {
   };
 
   ipcMain.handle('apps:list', () => listApplications());
+  ipcMain.handle('stats:get', () => getStats());
   ipcMain.handle('apps:get', (_event, id: unknown) => getApplication(requireId(id)));
 
   handleTrackerChange('apps:create', (input) => createApplication(input));
