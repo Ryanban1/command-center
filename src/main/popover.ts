@@ -1,6 +1,7 @@
-import { app, BrowserWindow, Menu, Tray, nativeImage, screen } from 'electron';
+import { app, BrowserWindow, Menu, Tray, screen } from 'electron';
 import path from 'node:path';
 import { QUICK_ADD_SHORTCUT } from './quickAdd';
+import { trayIcon } from './trayIcon';
 
 const WIDTH = 360;
 const HEIGHT = 520;
@@ -41,8 +42,8 @@ function createPopoverWindow(): BrowserWindow {
     return win;
 }
 
-function positionUnderTray(win: BrowserWindow, trayIcon: Tray) {
-    const trayBounds = trayIcon.getBounds();
+function positionUnderTray(win: BrowserWindow, trayRef: Tray) {
+    const trayBounds = trayRef.getBounds();
     const display = screen.getDisplayNearestPoint({ x: trayBounds.x, y: trayBounds.y });
     const area = display.workArea;
 
@@ -66,14 +67,14 @@ function togglePopover() {
 }
 
 export function setTrayCount(count: number) {
-  tray?.setTitle(count > 0 ? `📚 ${count}` : '📚');
+  // The plane icon stays; the count sits beside it only when something's due.
+  tray?.setTitle(count > 0 ? ` ${count}` : '');
 }
 
 export function createTrayAndPopover(options: { onOpenTracker: () => void; onTestReminder: () => void; onResetReminders: () => void; onQuickAdd: () => void; }) {
   popover = createPopoverWindow();
 
-  tray = new Tray(nativeImage.createEmpty());
-  tray.setTitle('📚');
+  tray = new Tray(trayIcon());
   tray.setToolTip('Command Center');
 
   tray.on('click', togglePopover);

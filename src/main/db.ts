@@ -138,6 +138,11 @@ const MIGRATIONS: string[] = [
     FOREIGN KEY (account_email, id) REFERENCES emails (account_email, id) ON DELETE CASCADE
   );
   `,
+  `
+  -- Which application an accepted "add" suggestion created, so a second confirmation
+  -- email from the same company can still be offered as its own application.
+  ALTER TABLE email_decisions ADD COLUMN application_id TEXT;
+  `,
 ];
 
 let db: DatabaseSync | null = null;

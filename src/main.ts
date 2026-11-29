@@ -11,9 +11,9 @@ import { createApplication, deleteApplication, getApplication, listApplications,
 import { openTracker } from './main/tracker';
 import { hideQuickAdd, registerQuickAddShortcut, showQuickAdd } from './main/quickAdd';
 import { connectAccount, disconnectAccount, listAccounts } from './main/google';
-import { blockSender, listBlockedSenders, listClassifiedEmails, startEmailSync, syncAllAccounts, unblockSender, rescanAllAccounts, runAiOnFoundEmails } from './main/gmailSync';
+import { blockSender, listBlockedSenders, startEmailSync, syncAllAccounts, unblockSender, rescanAllAccounts, runAiOnFoundEmails } from './main/gmailSync';
 import { getAiStatus } from './main/ai';
-import { acceptSuggestion, dismissSuggestion, listSuggestions } from './main/suggestions';
+import { acceptSuggestion, dismissSuggestion, listEmailsWithSuggestions, listSuggestions } from './main/suggestions';
 import { getStats } from './main/stats';
 
 if (started) {
@@ -122,7 +122,7 @@ function registerIpcHandlers() {
   ipcMain.handle('google:rescan', () => rescanAllAccounts());
   ipcMain.handle('ai:status', () => getAiStatus());
   ipcMain.handle('ai:run', () => runAiOnFoundEmails());
-  ipcMain.handle('google:list-emails', () => listClassifiedEmails());
+  ipcMain.handle('google:list-emails', () => listEmailsWithSuggestions());
   ipcMain.handle('google:list-blocked', () => listBlockedSenders());
   ipcMain.handle('google:block-sender', (_event, pattern: unknown) => blockSender(pattern));
   ipcMain.handle('google:unblock-sender', (_event, pattern: unknown) => unblockSender(pattern));

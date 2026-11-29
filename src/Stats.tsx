@@ -4,13 +4,13 @@ import type { Application, Stats } from './shared/types';
 import { friendlyError } from './ui-helpers';
 
 const NODE_COLORS: Record<string, string> = {
-  applied: '#0a84ff',
-  oa: '#bf5af2',
-  interview: '#ff9f0a',
-  offer: '#30d158',
-  rejected: '#8e8e93',
-  withdrawn: '#c7c7cc',
-  waiting: '#64d2ff',
+  applied: 'var(--s-applied)',
+  oa: 'var(--s-oa)',
+  interview: 'var(--s-interview)',
+  offer: 'var(--s-offer)',
+  rejected: 'var(--s-rejected)',
+  withdrawn: 'var(--s-withdrawn)',
+  waiting: 'var(--s-waiting)',
 };
 
 const colorOf = (node: PlacedNode) =>
@@ -132,7 +132,7 @@ function FlowDiagram({ stats }: { stats: Stats }) {
         <path
           key={`${link.source}→${link.target}`}
           d={link.path}
-          fill={colorOf(link.targetNode)}
+          style={{ fill: colorOf(link.targetNode) }}
           className="flow-link"
         >
           <title>{`${link.value} ${link.value === 1 ? 'application' : 'applications'}: ${labelOf(link.source)} → ${link.targetNode.label}`}</title>
@@ -145,8 +145,8 @@ function FlowDiagram({ stats }: { stats: Stats }) {
             y={node.y}
             width={NODE_WIDTH}
             height={Math.max(node.height, 1)}
-            rx={3}
-            fill={colorOf(node)}
+            rx={1}
+            style={{ fill: colorOf(node) }}
           />
           <text
             x={node.x + NODE_WIDTH + 6}

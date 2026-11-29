@@ -1,0 +1,14 @@
+import { nativeImage, type NativeImage } from 'electron';
+
+// The paper-plane logo as a macOS menu-bar "template" image: black + alpha,
+// so macOS tints it for light/dark menu bars. Rendered from the brand SVG
+// (see src/Logo.tsx) at 18px and 36px (Retina).
+const PNG_1X = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAA/klEQVR42tXTIWhCURTGcUFEYahbsEzEOhYc1oEYhBkMCxYNmuaCSRC06KpdMGmxb8EJNrGICGJYE3HmLahMQSzy9hfO4PGQ8XwWvfCDy4HzcS73XpPpRNbFsQHXeEbEaMANiuijigp8epvtCKCGMTYoII+mngA3YmjgBwrWyCAhtaie8bvYSoAijU94wDd6cGmbzQijjqmq+c8McfgxkVpp3xQ2CfnQTLHzhUd4MZTaAnf/HesKQZQxwCdCuERbFd6CVe9tOXELC141U6YOfTdhOdZSFTKC59CgnNzOuyqobuQlZzHHC1byjkJGgtJIyv4NHTiO/aj38i3OZP0CzuFD168XQN4AAAAASUVORK5CYII=';
+const PNG_2X = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAACDUlEQVR42u2YTSgEYRjHl1Jbykk42EI2Bw4kB06UknKRFDk4OCknB4lyIxdHHxEKBw4O5CoOWw5uiAMNy4ZdloOPyMf4v/Xfenub3R1jZ3bVPvVr25nZd37zPu/zPtO6XOlIx/+MXDCaCiKVYAFcg/VkirQCH7gDj2CcxzdBn1MSeWAQaOAJ6OAeDPO8kAqAHLtFqsAyuAJfFBGEQD+vEbPyAJbsFGljWkKSRASxZnqk9F2CIKhLtEQ+GAIX4NVAROdMtfP6WnDK4weJFKkGKwZpURGiTfxNETjj8U8pfX8K8aR7IBxDIoLGGRGRLcnoTJnHqkQBGAF+8GJCJHLDCmmMY+X8lhWRGrDKBfltUkSneIk0zraS1mfQYlYiC3SAfW5g+i/xsy1EYg28G6wr0yGe7AbcWpARN3JLY01ESfHYb1PlZmVMsUSDJmSOlTEGuPGp14mdufwvVSVS2Eg5jVu/fINvpleOTvYsI3FfIveeTNAAZllFovR3lGvqWQRGMm+g285W0aR898aQEZw70Uhd0sYXiLPO5pwQ8fJzMo5MyI5GalSNorq6WDlaDKFDJ2Yni/1JPH0vWIwi85GoRhovMqRZCXPv0aL0NY9Ti/lMScu8gdCGky/vJ0oPK2UL0aWZa3ZS6IgpKZOOzSp7j6Oxy7dHOYo5Y5YaqV0xzX5WkSpChWAm/Y9BOpIRPx2TD5an1PvjAAAAAElFTkSuQmCC';
+
+export function trayIcon(): NativeImage {
+  const image = nativeImage.createFromDataURL(PNG_1X);
+  image.addRepresentation({ scaleFactor: 2, dataURL: PNG_2X });
+  image.setTemplateImage(true);
+  return image;
+}

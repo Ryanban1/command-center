@@ -9,6 +9,8 @@ const screens: Record<string, ComponentType> = {
   '#tracker': Tracker,
   '#quick-add': QuickAdd,
 };
+document.documentElement.classList.toggle('mac', navigator.userAgent.includes('Mac'));
+
 const Screen = screens[window.location.hash] ?? App;
 
 createRoot(document.getElementById('root')!).render(<Screen />);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { STATUS_LABELS, type Application } from './shared/types';
+import Logo from './Logo';
 import { findDuplicate, formatDate, friendlyError, guessCompany } from './ui-helpers';
 
 export default function QuickAdd() {
@@ -67,8 +68,8 @@ export default function QuickAdd() {
   if (saved) {
     return (
       <main className="quick-add saved">
-        <p>
-          ✓ Added <b>{company}</b>
+        <p className="saved-message">
+          <span className="saved-check">✓</span> Added <b>{company}</b>
         </p>
       </main>
     );
@@ -77,8 +78,15 @@ export default function QuickAdd() {
   return (
     <main className="quick-add">
       <form onSubmit={save}>
-        <h1>Log an application</h1>
+        <div className="qa-head">
+          <Logo size={28} />
+          <div>
+            <span className="eyebrow">Quick add</span>
+            <h1>Log an application</h1>
+          </div>
+        </div>
         <input
+          aria-label="Company"
           ref={companyInput}
           value={company}
           onChange={(e) => {
@@ -88,6 +96,7 @@ export default function QuickAdd() {
           placeholder="Company"
         />
         <input
+          aria-label="Role"
           ref={roleInput}
           value={role}
           onChange={(e) => {
@@ -96,7 +105,12 @@ export default function QuickAdd() {
           }}
           placeholder="Role"
         />
-        <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="Job posting link (optional)" />
+        <input
+          aria-label="Job posting link"
+          value={link}
+          onChange={(e) => setLink(e.target.value)}
+          placeholder="Job posting link (optional)"
+        />
 
         {duplicate && allowDuplicate && (
           <p className="warning">
@@ -109,7 +123,7 @@ export default function QuickAdd() {
         <footer>
           <span className="muted">Saved as Applied today · Esc to cancel</span>
           <button type="submit" className="primary" disabled={!company.trim() || !role.trim()}>
-            {duplicate && allowDuplicate ? 'Add anyway' : 'Add ↵'}
+            {duplicate && allowDuplicate ? 'Add anyway' : 'Add'} <kbd>↵</kbd>
           </button>
         </footer>
       </form>

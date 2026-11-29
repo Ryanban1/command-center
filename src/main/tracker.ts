@@ -13,12 +13,16 @@ export function openTracker(applicationId?: string) {
 
 
     trackerWindow = new BrowserWindow({
-        width: 960,
-        height: 640,
-        minWidth: 720,
-        minHeight: 480,
+        width: 1200,
+        height: 760,
+        minWidth: 940,
+        minHeight: 520,
         title: 'Applications',
         show: false,
+        ...(process.platform === 'darwin' && {
+            titleBarStyle: 'hiddenInset' as const,
+            trafficLightPosition: { x: 18, y: 20 },
+        }),
         webPreferences: {
             preload: path.join(__dirname, 'preload.cjs'),
             contextIsolation: true,

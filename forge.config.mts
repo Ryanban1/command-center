@@ -10,6 +10,7 @@ import { FuseV1Options, FuseVersion } from '@electron/fuses';
 const config: ForgeConfig = {
   packagerConfig: {
     asar: true,
+    icon: 'assets/icon', // assets/icon.icns — the paper-plane logo
     appBundleId: 'com.ryanbanerjee.commandcenter',
     osxSign: {
       identity: 'Apple Development',
